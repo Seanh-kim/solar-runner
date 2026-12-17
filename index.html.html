@@ -1,0 +1,2529 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>태양계 과학 러너</title>
+<style>
+  :root {
+    --bg0: #060918;
+    --bg1: #121b38;
+    --fg: #f8fafc;
+    --muted: #cbd5e1;
+    --accent: #fbbf24;
+    --border: rgba(255, 255, 255, 0.22);
+    --glow: rgba(251, 191, 36, 0.26);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    background:
+      radial-gradient(ellipse 90% 60% at 50% -12%, var(--glow), transparent 70%),
+      linear-gradient(180deg, var(--bg0) 0%, var(--bg1) 100%);
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    overflow-x: hidden;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 10px 14px;
+    gap: 8px;
+  }
+  #shell {
+    position: relative;
+    width: 100%;
+    max-width: 960px;
+    border-radius: 22px;
+    padding: 2.5px;
+    background: linear-gradient(145deg, rgba(255,255,255,0.34), rgba(255,255,255,0.06) 46%, rgba(251,191,36,0.36));
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 42px var(--glow);
+  }
+  .stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 20px;
+    overflow: hidden;
+    background: #050816;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+  .top-btns {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 10;
+    display: none;
+    gap: 6px;
+  }
+  .top-btns.show { display: flex; }
+  .ico-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(8, 12, 30, 0.78);
+    color: #fff;
+    font-size: 15px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+  .ico-btn:hover { border-color: var(--accent); background: rgba(20, 30, 68, 0.92); }
+  .ico-btn:active { transform: scale(0.92); }
+
+  .skip-btn {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    z-index: 10;
+    display: none;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(253, 224, 71, 0.65);
+    background: rgba(8, 12, 30, 0.84);
+    color: #fef08a;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .skip-btn.show { display: inline-flex; align-items: center; gap: 4px; }
+
+  /* Live Codex Discovery Toast (non-blocking) */
+  .codex-toast {
+    position: absolute;
+    top: 76px;
+    right: 12px;
+    z-index: 15;
+    max-width: 320px;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+    transition: opacity 0.28s ease, transform 0.28s ease;
+    border-radius: 14px;
+    padding: 9px 12px;
+    background: linear-gradient(145deg, rgba(12, 20, 48, 0.94), rgba(6, 10, 26, 0.96));
+    border: 1.5px solid rgba(56, 189, 248, 0.7);
+    box-shadow: 0 12px 28px rgba(0,0,0,0.55), 0 0 18px rgba(56,189,248,0.28);
+    text-align: left;
+  }
+  .codex-toast.show { opacity: 1; transform: translateY(0) scale(1); }
+  .codex-toast.rarity-rare { border-color: rgba(192, 132, 252, 0.85); box-shadow: 0 12px 28px rgba(0,0,0,0.55), 0 0 20px rgba(192,132,252,0.34); }
+  .codex-toast.rarity-legend { border-color: rgba(251, 191, 36, 0.92); box-shadow: 0 12px 28px rgba(0,0,0,0.55), 0 0 24px rgba(251,191,36,0.42); }
+  .ct-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; font-weight: 800; color: #7dd3fc; margin-bottom: 3px; }
+  .ct-title { font-size: 13px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 5px; }
+  .ct-desc { font-size: 11px; color: #cbd5e1; line-height: 1.35; margin-top: 3px; }
+
+  .touch-bar {
+    width: 100%;
+    max-width: 960px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    opacity: 0.42;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .touch-bar.active { opacity: 1; pointer-events: auto; }
+  .t-btn {
+    flex: 1;
+    max-width: 260px;
+    padding: 13px 18px;
+    border-radius: 16px;
+    border: 1.5px solid rgba(255,255,255,0.28);
+    color: #fff;
+    font-size: clamp(14px, 2.3vw, 16px);
+    font-weight: 800;
+    cursor: pointer;
+    touch-action: manipulation;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.36), inset 0 1px 0 rgba(255,255,255,0.26);
+  }
+  .t-btn.slide { background: linear-gradient(135deg, #d97706, #b45309); border-color: rgba(253,224,71,0.55); }
+  .t-btn.jump { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: rgba(125,211,252,0.65); }
+  .t-btn:active, .t-btn.pressed { transform: scale(0.95); filter: brightness(1.15); }
+
+  .ov {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(8px, 1.8vw, 14px);
+    text-align: center;
+    overflow: auto;
+    background: rgba(5, 8, 22, 0.64);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    pointer-events: none;
+  }
+  .ov.show { display: flex; pointer-events: auto; }
+  .ov.dock-bottom {
+    justify-content: flex-end;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    padding-bottom: 12px;
+  }
+  .panel {
+    width: 100%;
+    max-width: 780px;
+    max-height: 98%;
+    overflow-y: auto;
+    border-radius: 20px;
+    padding: clamp(10px, 1.6vw, 16px) clamp(12px, 2.2vw, 22px);
+    background: linear-gradient(165deg, rgba(18, 25, 54, 0.95), rgba(8, 12, 26, 0.98));
+    border: 1px solid var(--border);
+    box-shadow: 0 22px 50px rgba(0,0,0,0.58), inset 0 1px 0 rgba(255,255,255,0.16);
+  }
+  .panel.compact {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: left;
+    padding: 12px 18px;
+  }
+  h2 {
+    margin: 0 0 3px;
+    font-size: clamp(17px, 2.6vw, 22px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #fef3c7;
+  }
+  p { margin: 2px 0 5px; font-size: clamp(11.5px, 1.7vw, 13px); line-height: 1.42; color: var(--muted); }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #fef08a;
+    background: rgba(251,191,36,0.16);
+    border: 1px solid rgba(251,191,36,0.44);
+    margin-bottom: 3px;
+  }
+  .badge.cyan { color: #a5f3fc; background: rgba(34,211,238,0.15); border-color: rgba(34,211,238,0.45); }
+
+  input#nickInput {
+    font-size: 13px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(255,255,255,0.24);
+    background: rgba(8,12,28,0.82);
+    color: #fff;
+    text-align: center;
+    width: min(210px, 66%);
+    outline: none;
+    margin: 3px 0 4px;
+  }
+  input#nickInput:focus { border-color: var(--accent); }
+
+  .btn-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 7px; }
+  button.btn {
+    border-radius: 12px;
+    border: 1.5px solid rgba(255,255,255,0.24);
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    padding: 8px 14px;
+    font-size: clamp(11.5px, 1.8vw, 13px);
+    font-weight: 800;
+    cursor: pointer;
+    min-width: 96px;
+  }
+  button.btn:hover:not(:disabled) { border-color: var(--accent); background: rgba(255,255,255,0.16); }
+  button.btn:disabled { cursor: default; opacity: 0.78; }
+  button.btn.primary {
+    border: none;
+    color: #1c1306;
+    background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+    padding: 9px 22px;
+    box-shadow: 0 8px 22px rgba(245,158,11,0.38);
+  }
+  button.btn.ok { background: linear-gradient(135deg, #16a34a, #15803d); border-color: #4ade80; opacity: 1; }
+  button.btn.no { background: linear-gradient(135deg, #be123c, #9f1239); border-color: #fb7185; opacity: 1; }
+
+  .opts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 8px 0 4px; }
+  button.btn.opt {
+    min-width: 0;
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 11px;
+    line-height: 1.32;
+  }
+  .kcap {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.28);
+    color: #fef08a;
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .chip-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 2px 0 4px; }
+  .chip {
+    padding: 3.5px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.07);
+    color: #e2e8f0;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .chip:hover { border-color: var(--accent); background: rgba(255,255,255,0.16); }
+  .chip.active { background: linear-gradient(135deg, #fde047, #f59e0b); color: #1c1306; border-color: transparent; }
+
+  .boss-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 4px 0 5px; }
+  .b-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4.5px 4px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.06);
+    color: #f8fafc;
+    cursor: pointer;
+    font-size: 10.5px;
+    line-height: 1.25;
+  }
+  .b-chip:hover { border-color: var(--bcol, #fde047); background: rgba(255,255,255,0.14); }
+  .b-chip b { color: #fef3c7; font-size: 11px; }
+  .b-chip span { color: #cbd5e1; font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+  /* Hidden 9th Planet Trisolaris Banner */
+  .tri-card {
+    margin: 5px 0 4px;
+    padding: 7px 11px;
+    border-radius: 13px;
+    border: 1.5px solid rgba(148, 163, 184, 0.34);
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.82), rgba(30, 27, 75, 0.72));
+    text-align: left;
+  }
+  .tri-card.unlocked {
+    border-color: rgba(56, 189, 248, 0.78);
+    background: linear-gradient(135deg, rgba(14, 116, 144, 0.34), rgba(124, 45, 18, 0.32), rgba(30, 27, 75, 0.85));
+    box-shadow: 0 0 22px rgba(56, 189, 248, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+  .tri-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .tri-title { font-size: 12px; font-weight: 800; color: #e0f2fe; }
+  .tri-bar-bg { height: 7px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 5px; }
+  .tri-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #38bdf8, #f59e0b, #fde047); }
+  .tri-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tri-btn {
+    padding: 5px 11px;
+    border-radius: 9px;
+    border: 1.5px solid rgba(125, 211, 252, 0.65);
+    background: linear-gradient(135deg, #0284c7, #4f46e5);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .tri-btn.boss {
+    border-color: rgba(253, 224, 71, 0.7);
+    background: linear-gradient(135deg, #d97706, #be123c);
+  }
+  .tri-btn:hover { filter: brightness(1.14); }
+  .dex-footer-tools {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px dashed rgba(255,255,255,0.14);
+  }
+  .mini-tool {
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.06);
+    color: #cbd5e1;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mini-tool:hover { border-color: #38bdf8; color: #fff; }
+
+  /* Codex Modal Styles */
+  .dex-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(8, 12, 28, 0.7);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 12px;
+    padding: 8px 12px;
+    margin: 6px 0;
+    text-align: left;
+  }
+  .dex-bar-wrap { flex: 1; min-width: 180px; }
+  .dex-bar-bg { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 4px; }
+  .dex-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #38bdf8, #a855f7, #fbbf24); }
+  .dex-planet-strip {
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    border-radius: 10px;
+    padding: 6px 10px;
+    margin: 5px 0;
+    font-size: 11.5px;
+    color: #e0f2fe;
+    text-align: left;
+  }
+  .dex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 7px 0; text-align: left; }
+  .dex-card {
+    background: rgba(255,255,255,0.06);
+    border: 1.5px solid rgba(255,255,255,0.16);
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .dex-card:hover { transform: translateY(-1px); border-color: var(--pcol, #38bdf8); }
+  .dex-card.locked {
+    background: rgba(15, 23, 42, 0.55);
+    border-style: dashed;
+    border-color: rgba(148, 163, 184, 0.28);
+    cursor: default;
+    opacity: 0.72;
+  }
+  .dex-card.locked:hover { transform: none; }
+  .dex-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+  .dex-card-title { font-size: 12.5px; font-weight: 800; color: #fef3c7; display: flex; align-items: center; gap: 5px; }
+  .rarity-pill {
+    padding: 1.5px 7px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .r-common { background: rgba(34,211,238,0.18); color: #67e8f9; border: 1px solid rgba(34,211,238,0.45); }
+  .r-rare { background: rgba(192,132,252,0.2); color: #e9d5ff; border: 1px solid rgba(192,132,252,0.5); }
+  .r-legend { background: rgba(251,191,36,0.22); color: #fef08a; border: 1px solid rgba(251,191,36,0.6); }
+  .cnt-pill {
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    background: rgba(255,255,255,0.14);
+    color: #fff;
+  }
+  .stat-pill {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    background: rgba(56,189,248,0.14);
+    color: #7dd3fc;
+    margin-bottom: 4px;
+  }
+  .dex-detail {
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.92));
+    border: 1.5px solid var(--accent);
+    border-radius: 14px;
+    padding: 10px 14px;
+    margin: 6px 0;
+    text-align: left;
+  }
+
+  .rk-box {
+    background: rgba(8,12,28,0.62);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 5px 10px;
+    margin: 4px 0;
+    text-align: left;
+  }
+  .rk-title { font-size: 11px; font-weight: 800; color: #fef08a; text-align: center; margin-bottom: 2px; }
+  .rk-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.04);
+    margin-bottom: 2px;
+  }
+  .rk-row span:last-child { color: #fde047; font-weight: 800; }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+  .stat { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-radius: 11px; padding: 7px 4px; }
+  .stat .l { font-size: 10px; color: var(--muted); }
+  .stat .v { font-size: clamp(13px, 2vw, 16px); font-weight: 800; color: #fff; margin-top: 2px; }
+
+  .card {
+    border: 1px solid rgba(251,191,36,0.45);
+    border-radius: 12px;
+    padding: 8px 12px;
+    margin: 6px 0;
+    background: rgba(255,255,255,0.07);
+    font-size: clamp(11.5px, 1.8vw, 13px);
+    line-height: 1.44;
+    text-align: left;
+    color: #f1f5f9;
+  }
+  .hint { font-size: 11.5px; color: rgba(214,226,255,0.82); text-align: center; line-height: 1.4; padding: 0 8px; }
+
+  @media (max-width: 600px) {
+    .boss-grid, .dex-grid { grid-template-columns: 1fr; }
+    .opts-grid { grid-template-columns: 1fr; }
+    .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .panel.compact { flex-direction: column; align-items: stretch; text-align: center; }
+  }
+</style>
+</head>
+<body>
+<div id="shell">
+  <div class="stage">
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+    <div class="top-btns" id="topBtns">
+      <button class="ico-btn" id="btnMute" type="button" aria-label="음소거">🔊</button>
+      <button class="ico-btn" id="btnPause" type="button" aria-label="일시정지">⏸</button>
+    </div>
+    <button class="skip-btn" id="btnSkip" type="button">건너뛰기 →</button>
+    <div class="codex-toast" id="codexToast"></div>
+
+    <div class="ov show" id="startOverlay"></div>
+    <div class="ov" id="dexOverlay"></div>
+    <div class="ov" id="rankOverlay"></div>
+    <div class="ov" id="quizOverlay"></div>
+    <div class="ov" id="pauseOverlay"></div>
+    <div class="ov dock-bottom" id="ceremonyCard"></div>
+    <div class="ov" id="gameOverOverlay"></div>
+    <div class="ov" id="victoryOverlay"></div>
+  </div>
+</div>
+
+<div class="touch-bar" id="touchBar">
+  <button class="t-btn slide" id="btnSlide" type="button">슬라이드 ↓</button>
+  <button class="t-btn jump" id="btnJump" type="button">점프 ↑</button>
+</div>
+<div class="hint">점프: Space · ↑ · W · 탭 (2단 점프) · 슬라이드: ↓ · S · 아래 스와이프 · 빛나는 📖 도감 캡슐을 모아 48종 과학 사실을 영구 수집하세요!</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // =========================================================================
+  // 1. 기본 상수 & 안전한 헬퍼
+  // =========================================================================
+  var W = 960, H = 540, GY = 456, PX = 136, WALL_X = 72;
+  var STAGE_LEN = 14500;
+  var QUIZ_GATES = [Math.round(STAGE_LEN * 0.33), Math.round(STAGE_LEN * 0.67)];
+  var SPEED_MILESTONES = [1.25, 1.50, 1.75];
+  var CODEX_STORAGE_KEY = 'ssr_codex_v3';
+
+  var canvas = document.getElementById('gameCanvas');
+  var ctx = canvas.getContext('2d');
+  var byId = function (id) { return document.getElementById(id); };
+
+  function rr(c, x, y, w, h, r) {
+    var rad = Math.max(0, Math.min(r || 0, w * 0.5, h * 0.5));
+    c.beginPath();
+    c.moveTo(x + rad, y);
+    c.arcTo(x + w, y, x + w, y + h, rad);
+    c.arcTo(x + w, y + h, x, y + h, rad);
+    c.arcTo(x, y + h, x, y, rad);
+    c.arcTo(x, y, x + w, y, rad);
+    c.closePath();
+  }
+
+  function fitCanvas() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function readStore(key, fallback) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function writeStore(key, val) {
+    try { window.localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+  }
+  function escHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  // =========================================================================
+  // 2. Web Audio API 안전 신디사이저
+  // =========================================================================
+  var soundOn = true;
+  var audioCtx = null;
+  function unlockAudio() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+    } catch (e) {}
+  }
+  function tone(freq, dur, type, vol, slideTo, delay) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) return;
+      var now = audioCtx.currentTime + (delay || 0);
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = type || 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + Math.max(0.05, dur));
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol || 0.05, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.05, dur));
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + Math.max(0.06, dur) + 0.02);
+    } catch (e) {}
+  }
+  function playFeverSfx() {
+    [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach(function (n, i, a) {
+      tone(n, i === a.length - 1 ? 0.34 : 0.1, 'triangle', 0.06, null, i * 0.055);
+    });
+  }
+  function playDiscoverySfx(isNew) {
+    if (isNew) {
+      tone(659.25, 0.11, 'sine', 0.06, null, 0);
+      tone(880.00, 0.12, 'sine', 0.06, null, 0.08);
+      tone(1318.51, 0.26, 'triangle', 0.065, null, 0.16);
+    } else {
+      tone(783.99, 0.09, 'sine', 0.05, null, 0);
+      tone(1046.50, 0.16, 'triangle', 0.055, null, 0.07);
+    }
+  }
+  function playVictorySfx() {
+    var notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5];
+    var dly = [0, 0.09, 0.18, 0.28, 0.42, 0.54];
+    notes.forEach(function (n, i) { tone(n, i === notes.length - 1 ? 0.4 : 0.12, 'triangle', 0.06, null, dly[i]); });
+  }
+
+  // =========================================================================
+  // 3. 8개 행성 데이터 · 48종 영구 수집 과학 도감 아이템 · 64문제 순수 과학 퀴즈
+  // =========================================================================
+  var PLANETS = [
+    {
+      name: '수성', gr: 0.38, v: 0.50, distAU: '0.39 AU', orbit: '약 88일', temp: '-180°C ~ +430°C', moons: '0개',
+      sky: ['#0b0716', '#2a1622', '#6e3226', '#c26938'],
+      g: '#9b7b61', d: '#4f3b2e', f: '#382522', m: '#593c31', rim: '#ffcf96',
+      orb: ['#f5e4cd', '#8c725c'], ohCol: '#fb923c', ohW: 94,
+      env: { name: '슈트 온도', unit: '°C', start: 35, danger: 100, dir: 1, rate: 2.3, item: '냉각 셀', icon: '🌡️', itemIcon: '❄️', col: '#38bdf8' },
+      boss: { name: '하모니움 모체', motif: '타이탄의 세이렌 모티프', icon: '🎵', col: '#f472b6', hp: 7, hw: 72, hh: 66 },
+      attacks: [
+        { id: 'ring', tag: '🎵 공명 링!', col: '#f472b6' },
+        { id: 'bounce', tag: '☀️ 열기 바위탄!', col: '#fb923c' },
+        { id: 'shard', tag: '💎 수정 파편!', col: '#fbbf24' },
+        { id: 'beam', tag: '🔥 열파 펄스!', col: '#f9a8d4' }
+      ],
+      fact: '태양에 가장 가까운 최소 행성이에요. 반지름의 약 85%가 철 핵이며 대기가 거의 없어 낮과 밤 온도 차가 약 600℃에 달해요.'
+    },
+    {
+      name: '금성', gr: 0.91, v: 0.70, distAU: '0.72 AU', orbit: '약 225일', temp: '약 +465°C', moons: '0개',
+      sky: ['#241106', '#5c2a0d', '#a6581c', '#e09d42'],
+      g: '#d4964a', d: '#804c18', f: '#693b14', m: '#995b22', rim: '#ffe79c',
+      orb: ['#ffe5a3', '#cc8629'], ohCol: '#bef264', ohW: 96,
+      env: { name: '황산 부식도', unit: '%', start: 10, danger: 100, dir: 1, rate: 2.4, item: '티타늄 코팅', icon: '🧪', itemIcon: '🛡️', col: '#a3e635' },
+      boss: { name: '이키 (황산 바다 리바이어던)', motif: '그의 얼굴의 문, 그의 입의 등불 모티프', icon: '🐉', col: '#a3e635', hp: 7, hw: 76, hh: 60 },
+      attacks: [
+        { id: 'puddle', tag: '🫧 황산 기포구!', col: '#a3e635' },
+        { id: 'lure', tag: '🏮 초롱 유인탄!', col: '#fde047' },
+        { id: 'wave', tag: '🌊 꼬리 물결!', col: '#bef264' },
+        { id: 'rain', tag: '🌧️ 산성 비!', col: '#84cc16' }
+      ],
+      fact: '두꺼운 CO₂ 대기의 온실효과로 표면 온도가 약 465℃, 대기압은 지구의 약 92배에 달하는 태양계에서 가장 뜨거운 행성이에요.'
+    },
+    {
+      name: '지구', gr: 1.00, v: 0.70, distAU: '1.00 AU', orbit: '약 365일', temp: '평균 +15°C', moons: '1개 (달)',
+      sky: ['#050e29', '#112c66', '#245ea8', '#52a3e8'],
+      g: '#4ca662', d: '#235935', f: '#163f3d', m: '#24664e', rim: '#a7f3d0',
+      orb: ['#8fd0ff', '#1f64c7'], ohCol: '#4ade80', ohW: 96,
+      env: { name: '정화 산소', unit: '%', start: 95, danger: 0, dir: -1, rate: 2.2, item: '산소 캡슐', icon: '🌿', itemIcon: '🌿', col: '#4ade80' },
+      boss: { name: '트라이포드 & 화성인', motif: '우주 전쟁 모티프', icon: '🛸', col: '#ef4444', hp: 8, hw: 68, hh: 80 },
+      attacks: [
+        { id: 'beam', tag: '🔴 열광선 스캐너!', col: '#ef4444' },
+        { id: 'wave', tag: '🌫️ 흑연 탄막!', col: '#94a3b8' },
+        { id: 'spikes', tag: '💥 지면 충격파!', col: '#f87171' },
+        { id: 'ring', tag: '🔺 삼각 펄스!', col: '#4ade80' }
+      ],
+      fact: '질소 78%·산소 21%의 대기, 표면의 71%를 덮은 액체 바다, 23.4° 자전축 기울기와 강한 자기장 덕분에 생명이 번성하는 행성이에요.'
+    },
+    {
+      name: '화성', gr: 0.38, v: 0.50, distAU: '1.52 AU', orbit: '약 687일', temp: '평균 -63°C', moons: '2개',
+      sky: ['#1f0909', '#521a14', '#993b24', '#db784d'],
+      g: '#cc683d', d: '#782f17', f: '#572115', m: '#87381f', rim: '#fdba74',
+      orb: ['#f59a6e', '#a83c1a'], ohCol: '#f97316', ohW: 94,
+      env: { name: 'O₂ 잔량', unit: '%', start: 95, danger: 0, dir: -1, rate: 2.3, item: 'O₂ 탱크', icon: '💨', itemIcon: '🫧', col: '#86efac' },
+      boss: { name: '밴스 (10족 화성 사자)', motif: '화성의 공주 모티프', icon: '🦁', col: '#fb923c', hp: 8, hw: 76, hh: 56 },
+      attacks: [
+        { id: 'wave', tag: '🐾 모래 충격탄!', col: '#fb923c' },
+        { id: 'shard', tag: '🦷 도약 발톱 파동!', col: '#f87171' },
+        { id: 'bounce', tag: '🪨 3연속 돌멩이!', col: '#ea580c' },
+        { id: 'spikes', tag: '💥 포효 충격 링!', col: '#fdba74' }
+      ],
+      fact: '산화철 때문에 붉게 보이며 태양계 최고 화산 올림푸스 산(약 21.9km)과 거대 협곡 마리너 협곡을 품고 있어요.'
+    },
+    {
+      name: '목성', gr: 2.53, v: 0.92, distAU: '5.20 AU', orbit: '약 11.9년', temp: '상층 -110°C', moons: '95개+',
+      sky: ['#5b3f36', '#b9866b', '#e8cdb4', '#c9a78f'],
+      g: '#b88868', d: '#6e4532', f: '#8c6251', m: '#a6765d', rim: '#f5e2cc',
+      orb: ['#f2dfc9', '#a64d3f'], ohCol: '#f2dfc9', ohW: 96,
+      env: { name: '방사선 피폭', unit: 'mSv', start: 10, danger: 100, dir: 1, rate: 2.4, item: '납 차폐막', icon: '☢️', itemIcon: '🧲', col: '#facc15' },
+      boss: { name: '조비안 플로터', motif: '2001: 스페이스 오디세이 모티프', icon: '☁️', col: '#e8cdb4', hp: 9, hw: 84, hh: 90 },
+      attacks: [
+        { id: 'ring', tag: '💨 포자 방출!', col: '#f2dfc9' },
+        { id: 'whip', tag: '〰️ 촉수 채찍!', col: '#e08b78' },
+        { id: 'rain', tag: '🫧 포자낭 낙하!', col: '#fde68a' },
+        { id: 'static', tag: '⚡ 구름 정전기!', col: '#c4b5fd' }
+      ],
+      fact: '태양계 최대 행성으로 약 9시간 55분 만에 자전해요. 수소와 헬륨이 주성분이며 거대한 고기압 폭풍 대적점이 수백 년째 회전해요.'
+    },
+    {
+      name: '토성', gr: 1.07, v: 0.72, distAU: '9.54 AU', orbit: '약 29.5년', temp: '상층 -140°C', moons: '146개+',
+      sky: ['#141108', '#3c3216', '#786631', '#bd9f53'],
+      g: '#c2ab5d', d: '#736129', f: '#4f431d', m: '#78652c', rim: '#fef3c7',
+      orb: ['#faf0c0', '#cca954'], ohCol: '#fde68a', ohW: 96,
+      env: { name: '슈트 체온', unit: '%', start: 95, danger: 0, dir: -1, rate: 2.2, item: '열전지', icon: '🥶', itemIcon: '🔥', col: '#fb923c' },
+      boss: { name: '나이프 카이트', motif: '타이탄의 비행 모티프', icon: '🪁', col: '#fde68a', hp: 9, hw: 78, hh: 62 },
+      attacks: [
+        { id: 'boomerang', tag: '🪃 얼음 고리 부메랑!', col: '#fde68a' },
+        { id: 'shard', tag: '❄️ 칼날 깃털!', col: '#67e8f9' },
+        { id: 'beam', tag: '💨 바람 커터!', col: '#fef08a' },
+        { id: 'rain', tag: '💫 고리 파편 낙하!', col: '#a5f3fc' }
+      ],
+      fact: '얼음과 암석으로 된 화려한 고리와 물보다 낮은 평균 밀도(약 0.69g/cm³)를 가지며, 위성 타이탄과 엔셀라두스를 거느려요.'
+    },
+    {
+      name: '천왕성', gr: 0.89, v: 0.68, distAU: '19.2 AU', orbit: '약 84년', temp: '최저 -224°C', moons: '28개+',
+      sky: ['#041824', '#0d3f52', '#1f7b91', '#54bfd1'],
+      g: '#62bfc9', d: '#287582', f: '#154b59', m: '#246f80', rim: '#cffafe',
+      orb: ['#c8fbff', '#4ec5d4'], ohCol: '#67e8f9', ohW: 96,
+      env: { name: '슈트 열량', unit: '%', start: 95, danger: 0, dir: -1, rate: 2.3, item: '플라즈마 히터', icon: '❄️', itemIcon: '☀️', col: '#f472b6' },
+      boss: { name: '극저온 빙하 원뿔 거수', motif: '의혹의 행성 모티프', icon: '🧊', col: '#67e8f9', hp: 10, hw: 70, hh: 76 },
+      attacks: [
+        { id: 'spikes', tag: '🧊 빙결 쐐기 파동!', col: '#67e8f9' },
+        { id: 'rain', tag: '🌨️ 고드름 낙하!', col: '#e0f2fe' },
+        { id: 'beam', tag: '💠 서리 광선!', col: '#c084fc' },
+        { id: 'ring', tag: '🌀 냉기 회오리!', col: '#38bdf8' }
+      ],
+      fact: '자전축이 약 97.8° 기울어 옆으로 누워 자전하는 얼음 거인이에요. 대기 중 메탄이 붉은빛을 흡수해 은은한 청록빛으로 보여요.'
+    },
+    {
+      name: '해왕성', gr: 1.14, v: 0.74, distAU: '30.1 AU', orbit: '약 165년', temp: '상층 -200°C', moons: '16개+',
+      sky: ['#030824', '#0e1c5e', '#1f3aa6', '#4169e1'],
+      g: '#4561e6', d: '#1e2e94', f: '#101b61', m: '#1f3396', rim: '#99f6e4',
+      orb: ['#8fb0ff', '#2740d4'], ohCol: '#5eead4', ohW: 96,
+      env: { name: '풍압 부하', unit: '%', start: 12, danger: 100, dir: 1, rate: 2.5, item: '안정화 자이로', icon: '🌪️', itemIcon: '⚓', col: '#2dd4bf' },
+      boss: { name: '솔라리스 대칭체', motif: '솔라리스 모티프', icon: '👁️', col: '#818cf8', hp: 11, hw: 74, hh: 72 },
+      attacks: [
+        { id: 'lure', tag: 'LOCK! 발광탄!', col: '#818cf8' },
+        { id: 'wave', tag: '🌊 대칭 파동!', col: '#2dd4bf' },
+        { id: 'spikes', tag: '🫧 심해 소용돌이!', col: '#a78bfa' },
+        { id: 'ring', tag: '👁️ 공명 구슬!', col: '#38bdf8' }
+      ],
+      fact: '태양에서 가장 먼 8번째 행성으로 시속 2,100km에 달하는 초음속 바람이 불며, 수학적 예측을 통해 1846년에 처음 발견되었어요.'
+    },
+    {
+      name: '삼체', gr: 1.18, v: 0.76, distAU: '4.37 광년', orbit: '불규칙 (삼체 궤도)', temp: '항성기 ~ 난세기 극한', moons: '삼중성계',
+      sky: ['#09061a', '#241136', '#5e1d2f', '#b4532a'],
+      g: '#524354', d: '#271e2b', f: '#29172e', m: '#42253d', rim: '#38bdf8',
+      orb: ['#38bdf8', '#f59e0b'], ohCol: '#38bdf8', ohW: 104,
+      env: { name: '체내 수분', unit: '%', start: 96, danger: 0, dir: -1, rate: 2.5, item: '재수화 캡슐', icon: '💧', itemIcon: '💧', col: '#38bdf8' },
+      boss: { name: '물방울 (수적 · Droplet)', motif: '삼체 강상호작용 탐사기 모티프', icon: '💧', col: '#38bdf8', hp: 12, hw: 76, hh: 58 },
+      attacks: [
+        { id: 'shard', tag: '💧 급예각 관통!', col: '#38bdf8' },
+        { id: 'ring', tag: '👁️ 지자 교란장!', col: '#c084fc' },
+        { id: 'spikes', tag: '☀️ 삼일연주 섬광!', col: '#fbbf24' },
+        { id: 'beam', tag: '🕸️ 나노와이어 파동!', col: '#7dd3fc' }
+      ],
+      fact: '세 개의 태양이 얽힌 카오스 궤도 속에서 항성기와 난세기를 오가는 알파 센타우리 외계 행성이에요. 강상호작용 탐사기 물방울을 돌파했습니다!'
+    }
+  ];
+
+  // 48종 영구 수집 태양계 과학 도감 아이템 + 6종 삼체 보너스 도감 아이템
+  var CODEX_ITEMS = [
+    // 수성 (0)
+    { id: 'm0', planetIdx: 0, name: '3:2 궤도 공명 시계', icon: '⏱️', rarity: '희귀', stat: '태양일 176일 = 1년(88일)×2', fact: '수성은 2번 공전할 때 3번 자전하는 3:2 공명 상태예요. 이 때문에 하루(태양일 176일)가 1년(88일)보다 정확히 2배 길며, 근일점 부근에서는 태양이 하늘에서 잠시 멈췄다 뒤로 가는 진기한 현상이 벌어져요.' },
+    { id: 'm1', planetIdx: 0, name: '극지 영구음영 얼음', icon: '🧊', rarity: '전설', stat: '자전축 기울기 0.03°', fact: '태양에 가장 가까워 낮에는 430°C까지 오르지만, 자전축 기울기가 0.03°뿐이라 극지방 크레이터 깊은 바닥에는 영원히 햇빛이 들지 않아요. 그 어둠 속에 수억 톤의 물 얼음이 보존되어 있어요.' },
+    { id: 'm2', planetIdx: 0, name: '수축하는 행성의 단층 절벽', icon: '🏔️', rarity: '일반', stat: '지름 최대 14km 수축', fact: '수성의 거대한 철 핵이 수십억 년간 식으며 수축해 행성 전체 지름이 최대 14km 줄어들었어요. 이 과정에서 지각이 사과 껍질처럼 구겨지며 높이 3km가 넘는 거대한 주름 절벽(로베이트 스카프)이 생겼어요.' },
+    { id: 'm3', planetIdx: 0, name: '칼로리스 분지와 대척점 지형', icon: '💥', rarity: '희귀', stat: '분지 지름 1,550km', fact: '수성 최대 충돌구인 칼로리스 분지(지름 1,550km)가 만들어질 때 발생한 거대 지진파가 행성 정반대편에 한데 모였어요. 그 충격으로 반대쪽 지표면이 솟구쳐 기이한 언덕 지형(기괴 지형)이 형성되었어요.' },
+    { id: 'm4', planetIdx: 0, name: '초대형 철-니켈 핵', icon: '⚙️', rarity: '일반', stat: '핵 비율 반지름의 85%', fact: '수성은 전체 반지름의 약 85%가 거대한 금속 철-니켈 핵으로 채워져 있어요. 덕분에 크기는 가장 작지만 평균 밀도는 지구 다음으로 태양계에서 두 번째로 높은 암석 행성이에요.' },
+    { id: 'm5', planetIdx: 0, name: '나트륨 혜성 꼬리', icon: '☄️', rarity: '전설', stat: '꼬리 길이 수백만 km', fact: '강렬한 태양풍과 미세 운석이 수성 지표면의 나트륨 원자를 떼어내어 우주 공간으로 밀어내요. 이 원자들이 햇빛을 산란시키며 수성 뒤로 혜성처럼 수백만 km 길이의 노란 빛 꼬리를 만들어내요.' },
+    // 금성 (1)
+    { id: 'v0', planetIdx: 1, name: '서쪽에서 뜨는 태양', icon: '🌅', rarity: '일반', stat: '자전 243일 > 공전 225일', fact: '금성은 다른 대부분 행성과 반대로 동쪽에서 서쪽으로 역행 자전해 태양이 서쪽에서 떠요. 게다가 한 바퀴 자전하는 데 243일이 걸려 공전 주기(225일)보다 하루가 더 길어요.' },
+    { id: 'v1', planetIdx: 1, name: '수심 900m급 초고압 대기', icon: '🗜️', rarity: '희귀', stat: '지표 기압 지구의 92배', fact: '금성 지표면의 대기압은 지구의 약 92배로, 지구 바다 수심 900m 아래의 수압과 맞먹어요. 이 극한 압력과 고온 때문에 지표면의 이산화탄소는 기체와 액체의 경계가 사라진 초임계 유체 상태로 존재해요.' },
+    { id: 'v2', planetIdx: 1, name: '땅에 닿지 않는 황산 비', icon: '🌧️', rarity: '일반', stat: '지표 온도 약 +465°C', fact: '금성 상층 구름에서는 진한 황산 방울이 비처럼 쏟아져 내려요. 하지만 지표면 온도가 약 465°C로 너무 뜨거워 빗방울이 땅에 닿기도 전에 공중에서 모두 증발하는 "비르가(Virga)" 현상이 일어나요.' },
+    { id: 'v3', planetIdx: 1, name: '맥스웰 산맥의 금속 눈', icon: '❄️', rarity: '전설', stat: '고도 11km 중금속 서리', fact: '금성 최고봉 맥스웰 산맥(높이 11km) 정상은 주변보다 기온이 낮아 대기 중의 납·비스무트 황화물 증기가 금속 서리처럼 내려앉아요. 이 금속 눈 덕분에 레이더 관측에서 산 정상이 눈부시게 밝게 반사돼요.' },
+    { id: 'v4', planetIdx: 1, name: '초회전 제트기류', icon: '🌪️', rarity: '희귀', stat: '상층 구름 4일 만에 일주', fact: '금성 행성 본체는 243일에 걸쳐 천천히 자전하지만, 상층 구름은 단 4일 만에 행성을 한 바퀴 도는 초고속 바람(초회전)을 일으켜요. 태양열 조석파가 이 신비한 가속을 유지하는 핵심 원인으로 밝혀지고 있어요.' },
+    { id: 'v5', planetIdx: 1, name: '폭주 온실효과', icon: '🔥', rarity: '전설', stat: 'CO₂ 96.5% · 납이 녹는 열기', fact: '금성은 수성보다 태양에서 2배 가까이 멀지만 대기의 96.5%를 차지하는 두꺼운 이산화탄소가 적외선 열기를 가둬요. 그 결과 낮과 밤 구분 없이 납도 녹을 정도의 465°C를 유지하는 태양계 최고온 행성이 되었어요.' },
+    // 지구 (2)
+    { id: 'e0', planetIdx: 2, name: '밴 앨런 방사선대', icon: '🧲', rarity: '희귀', stat: '외핵 다이나모 자기 방패', fact: '지구 외핵의 액체 철 대류가 만드는 강력한 자기장은 태양풍의 치명적인 고에너지 입자를 붙잡아 밴 앨런 방사선대를 형성해요. 이 보이지 않는 방패 덕분에 지구 대기가 우주로 날아가지 않고 생명이 보호돼요.' },
+    { id: 'e1', planetIdx: 2, name: '달의 자전축 안정화', icon: '🌙', rarity: '일반', stat: '자전축 약 23.5° 고정', fact: '달의 지름은 지구의 약 1/4로 행성 대비 유난히 큰 위성이에요. 달의 중력이 지구 자전축을 약 23.5°로 안정적으로 잡아주어 수백만 년간 극단적인 기후 붕괴 없이 사계절이 유지될 수 있었어요.' },
+    { id: 'e2', planetIdx: 2, name: '칙술루브 이리듐 지층', icon: '☄️', rarity: '전설', stat: '6,600만 년 전 K-Pg 경계층', fact: '약 6,600만 년 전 멕시코 유카탄 반도에 떨어진 거대 소행성 충돌로 전 세계 지층에 희귀 우주 금속인 이리듐 층이 쌓였어요. 이 사건은 비조류 공룡의 대멸종과 포유류 번성의 결정적 전환점이 되었어요.' },
+    { id: 'e3', planetIdx: 2, name: '판 구조론과 탄소 순환', icon: '🌋', rarity: '희귀', stat: '태양계 유일 활성 지각판', fact: '지구는 태양계에서 유일하게 살아 움직이는 판 구조론을 가진 행성이에요. 지각판이 대륙을 이동시키고 이산화탄소를 맨틀로 재순환시켜 수십억 년 동안 액체 바다가 유지되는 자동 온도조절기 역할을 해요.' },
+    { id: 'e4', planetIdx: 2, name: '마리아나 해구와 극한 미생물', icon: '🦠', rarity: '전설', stat: '수심 11km · 1,100기압', fact: '햇빛이 단 한 줄기도 닿지 않는 수심 11km 심해 열수구에서도 생명체가 번성해요. 이들은 광합성 대신 뜨거운 황화수소 등 화학 에너지를 이용하는 화학합성으로 생태계를 이루며 외계 생명 연구의 단서가 돼요.' },
+    { id: 'e5', planetIdx: 2, name: '3중 상태의 액체 물', icon: '💧', rarity: '일반', stat: '표면 71% 바다 · 고/액/기 공존', fact: '지구는 태양에서 알맞은 거리인 골디락스 존에 위치해요. 덕분에 지표면에서 물이 얼음(고체)·바다(액체)·수증기(기체) 3가지 상태로 동시에 공존하며 끊임없이 순환하는 유일한 행성이에요.' },
+    // 화성 (3)
+    { id: 'r0', planetIdx: 3, name: '올림푸스 산', icon: '🌋', rarity: '일반', stat: '높이 21.9km · 밑면 600km', fact: '에베레스트 산의 약 2.5배 높이(21.9km)에 달하는 태양계 최고 화산이에요. 화성은 지구와 달리 지각판 이동이 멈춰 있어, 뜨거운 마그마 기둥이 한 자리에 수억 년간 용암을 쌓아 올리며 거대하게 자랐어요.' },
+    { id: 'r1', planetIdx: 3, name: '화성의 푸른 노을', icon: '🌆', rarity: '희귀', stat: '미세 먼지의 미(Mie) 산란', fact: '화성의 낮 하늘은 붉은 먼지 때문에 주황빛이지만 해 질 녘 태양 주변은 신비로운 푸른빛으로 물들어요. 대기 중 미세한 산화철 먼지가 붉은빛을 사방으로 산란시키고 푸른빛만 앞쪽으로 투과시키기 때문이에요.' },
+    { id: 'r2', planetIdx: 3, name: '마리너 협곡', icon: '🏜️', rarity: '일반', stat: '길이 4,000km · 깊이 7km', fact: '화성 적도를 따라 4,000km나 뻗어 있는 마리너 협곡은 미국 대륙을 동서로 가로지를 만큼 웅장해요. 지구의 그랜드 캐니언보다 길이는 10배, 깊이는 4배 이상 큰 태양계 최대 규모의 지각 균열 협곡이에요.' },
+    { id: 'r3', planetIdx: 3, name: '포보스의 운명적 고리', icon: '🪐', rarity: '전설', stat: '100년마다 1.8m씩 접근', fact: '화성 위성 포보스는 100년마다 약 1.8m씩 화성에 가까워지고 있어요. 약 5,000만 년 뒤 로슈 한계에 도달하면 화성의 조석력에 산산조각 나 토성처럼 화성 주위에 멋진 고리를 만들 것으로 예측돼요.' },
+    { id: 'r4', planetIdx: 3, name: '드라이아이스 눈과 극관', icon: '❄️', rarity: '희귀', stat: '겨울 극지방 -125°C 이하', fact: '화성의 겨울철 극지방은 영하 125°C 이하로 떨어져 대기 중 이산화탄소(CO₂)가 직접 얼어붙어 드라이아이스 눈이 내려요. 계절이 바뀌면 화성 전체 대기의 약 25%가 극관으로 얼었다 녹기를 반복해요.' },
+    { id: 'r5', planetIdx: 3, name: '고대 삼각주 제제로 분화구', icon: '🌊', rarity: '전설', stat: '35억 년 전 고대 호수 흔적', fact: '퍼서비어런스 로버가 탐사 중인 제제로 분화구에는 약 35억 년 전 강물이 흘러들어 퇴적물을 쌓은 선명한 삼각주 지형이 남아 있어요. 과거 화성에 액체 물이 풍부했다는 가장 강력한 지질학적 증거예요.' },
+    // 목성 (4)
+    { id: 'j0', planetIdx: 4, name: '액체 금속 수소 바다', icon: '⚡', rarity: '전설', stat: '수백만 기압 · 태양계 최강 자기장', fact: '목성 내부 깊은 곳은 압력이 지구의 수백만 배에 달해 가벼운 수소 기체가 전기가 통하는 액체 금속 상태로 변해요. 이 거대한 액체 금속 수소 바다의 빠른 회전이 태양계 최강의 자기장을 만들어내요.' },
+    { id: 'j1', planetIdx: 4, name: '대적점 초거대 폭풍', icon: '🌀', rarity: '일반', stat: '300년+ 지속 · 풍속 430km/h+', fact: '목성 남반구의 대적점은 최소 300년 이상 멈추지 않고 회전 중인 거대한 고기압 폭풍이에요. 지구가 통째로 들어갈 만큼 크며 가장자리에서는 시속 430km가 넘는 맹렬한 바람이 소용돌이쳐요.' },
+    { id: 'j2', planetIdx: 4, name: '이오의 400개 활화산', icon: '🌋', rarity: '희귀', stat: '조석 가열 · 지표 100m 융기', fact: '목성 위성 이오는 목성과 이웃 위성들의 강력한 중력 밀당(조석 가열)으로 단단한 암석 지표가 최대 100m씩 들썩여요. 이 마찰열 덕분에 400개가 넘는 활화산이 우주로 황 기둥을 뿜어내는 태양계 최고의 화산 천체예요.' },
+    { id: 'j3', planetIdx: 4, name: '유로파의 얼음 밑 바다', icon: '🌊', rarity: '전설', stat: '지구 바다 전체의 2배 수량', fact: '목성 위성 유로파는 두께 수십 km의 매끈한 얼음 지각 아래에 지구 모든 바다를 합친 것보다 2배나 많은 액체 소금물 바다를 품고 있는 것으로 추정돼요. 태양계에서 외계 생명 가능성이 가장 높은 곳 중 하나예요.' },
+    { id: 'j4', planetIdx: 4, name: '태양계 최단 자전 하루', icon: '⏱️', rarity: '일반', stat: '1자전 단 9시간 55분', fact: '목성은 지름이 지구의 11배나 되는 거대 행성이지만 단 9시간 55분 만에 한 바퀴를 도는 태양계 최단 하루를 가져요. 엄청난 원심력 때문에 적도가 볼록하게 부풀어 오른 납작한 타원체 모양을 띠어요.' },
+    { id: 'j5', planetIdx: 4, name: '혜성 청소부 중력 방패', icon: '🛡️', rarity: '희귀', stat: '타 행성 합계 질량의 2.5배', fact: '목성은 태양계 나머지 모든 행성을 합친 것보다 2.5배 무거운 압도적인 질량을 가져요. 1994년 슈메이커-레비 9 혜성을 끌어당겨 삼킨 것처럼, 강력한 중력으로 지구 방향 위험 천체의 궤도를 바꾸는 방패 역할을 해요.' },
+    // 토성 (5)
+    { id: 's0', planetIdx: 5, name: '물에 뜨는 행성', icon: '🫧', rarity: '일반', stat: '평균 밀도 0.687 g/cm³', fact: '토성은 수소와 헬륨이 대부분을 차지해 평균 밀도가 0.687 g/cm³로 액체 물(1.0 g/cm³)보다 낮아요. 만약 토성을 통째로 담을 수 있는 거대한 바다가 있다면 토성은 가라앉지 않고 둥둥 뜰 수 있어요.' },
+    { id: 's1', planetIdx: 5, name: '북극 정육각형 제트기류', icon: '⬡', rarity: '전설', stat: '한 변 길이 14,500km', fact: '토성 북극 상공에는 한 변이 지구 지름보다 긴 14,500km에 달하는 완벽한 정육각형 폭풍이 수십 년간 유지되고 있어요. 회전하는 대기 유체의 파동 공명이 만들어낸 놀라운 자연 유체역학의 경이예요.' },
+    { id: 's2', planetIdx: 5, name: '종잇장보다 얇은 얼음 고리', icon: '💍', rarity: '일반', stat: '지름 28만 km · 두께 10~100m', fact: '토성 고리는 폭이 28만 km에 달하지만 평균 두께는 고작 10~100m에 불과해 비율로 따지면 종잇장보다 훨씬 얇아요. 99% 이상이 순수한 물 얼음 조각들로 이루어져 햇빛을 눈부시게 반사해요.' },
+    { id: 's3', planetIdx: 5, name: '엔셀라두스 얼음 간헐천', icon: '⛲', rarity: '전설', stat: '초속 400m 우주 물기둥', fact: '토성 위성 엔셀라두스의 남극 균열에서는 초속 400m 속도로 거대한 얼음 물기둥이 우주 공간으로 뿜어져 나와 토성의 E고리를 만들어요. 카시니호가 물기둥에서 유기물과 수소를 검출해 심해 열수 환경의 증거가 되었어요.' },
+    { id: 's4', planetIdx: 5, name: '타이탄의 메탄 강과 비', icon: '🌧️', rarity: '희귀', stat: '영하 179°C 액체 메탄 순환', fact: '토성 최대 위성 타이탄은 태양계 위성 중 유일하게 지구보다 두꺼운 질소 대기를 가져요. 영하 179°C의 극저온에서 물 대신 액체 메탄과 에탄이 구름을 만들고 비로 내려 강과 바다를 이루며 순환해요.' },
+    { id: 's5', planetIdx: 5, name: '140개 이상의 위성 제국', icon: '🛰️', rarity: '희귀', stat: '확인된 위성 146개 이상', fact: '토성은 태양계에서 확인된 위성이 가장 많은 행성이에요. 그중 프로메테우스와 판도라 같은 작은 "양치기 위성"들은 고리 사이를 누비며 중력으로 얼음 입자들을 정리해 선명한 고리 경계를 유지해 줘요.' },
+    // 천왕성 (6)
+    { id: 'u0', planetIdx: 6, name: '97.77° 옆으로 누운 자전', icon: '🔄', rarity: '일반', stat: '극지방 42년 낮 · 42년 밤', fact: '천왕성은 초기 거대 충돌의 영향으로 자전축이 97.77°나 기울어 공처럼 옆으로 누워 굴러가듯 자전해요. 이 때문에 공전 주기 84년 동안 북극과 남극은 각각 42년 동안 낮이, 42년 동안 밤이 이어져요.' },
+    { id: 'u1', planetIdx: 6, name: '맨틀 속 다이아몬드 비', icon: '💎', rarity: '전설', stat: '고압 메탄 분해 → 탄소 결정', fact: '천왕성 깊은 맨틀의 극한 압력과 온도에서는 대기 중 메탄 분자가 탄소와 수소로 쪼개져요. 분리된 탄소 원자들이 엄청난 압력으로 압축되어 다이아몬드 결정으로 변해 중심부를 향해 비처럼 내릴 것으로 예측돼요.' },
+    { id: 'u2', planetIdx: 6, name: '태양계 최저 대기 온도', icon: '🥶', rarity: '희귀', stat: '최저 -224°C (행성 최강 한파)', fact: '천왕성은 해왕성보다 태양에 10억 km 이상 더 가깝지만 내부에서 방출하는 열이 극도로 적어요. 그 결과 대기 최상층 온도가 영하 224°C까지 떨어져 태양계 행성 중 가장 추운 기록을 보유하고 있어요.' },
+    { id: 'u3', planetIdx: 6, name: '미란다의 20km 절벽', icon: '🧗', rarity: '전설', stat: '베로나 루페스 · 낙하 12분', fact: '천왕성 위성 미란다에는 태양계에서 가장 높은 약 20km 높이의 수직 절벽 "베로나 루페스"가 있어요. 미란다의 중력이 지구의 1/125 수준으로 약해 절벽 끝에서 떨어지면 바닥까지 무려 12분이나 걸려요.' },
+    { id: 'u4', planetIdx: 6, name: '13개의 어두운 수직 고리', icon: '⭕', rarity: '일반', stat: '목탄급 어두운 수직 고리', fact: '천왕성에도 13개의 얇은 고리가 존재하지만 토성과 달리 목탄처럼 어두운 유기물과 암석 입자로 이루어져 빛을 거의 반사하지 않아요. 옆으로 누운 자전축 덕분에 고리가 세로로 서 있는 독특한 모습을 보여줘요.' },
+    { id: 'u5', planetIdx: 6, name: '기울어지고 어긋난 자기장', icon: '🧭', rarity: '희귀', stat: '자전축과 59° 어긋난 자기축', fact: '천왕성의 자기축은 자전축에서 무려 59°나 기울어져 있고 행성 중심에서도 크게 벗어나 있어요. 이 때문에 행성이 자전할 때마다 자기장이 코르크 마개처럼 비틀리며 요동치는 독특한 자기권을 형성해요.' },
+    // 해왕성 (7)
+    { id: 'n0', planetIdx: 7, name: '수학으로 먼저 발견한 행성', icon: '📐', rarity: '전설', stat: '1846년 궤도 섭동 계산 예측', fact: '해왕성은 망원경으로 우연히 찾은 것이 아니라 수학 계산으로 존재가 먼저 예측된 최초의 행성이에요. 르베리에와 애덤스가 천왕성 궤도의 미세한 흔들림을 계산해 위치를 지목했고, 1846년 갈레가 정확히 그 자리에서 발견했어요.' },
+    { id: 'n1', planetIdx: 7, name: '시속 2,100km 초음속 폭풍', icon: '💨', rarity: '일반', stat: '풍속 2,100 km/h (초음속)', fact: '해왕성 상층 대기에서는 시속 2,100km(초속 약 600m)에 달하는 태양계 최강의 초음속 바람이 불어요. 지구 최강 허리케인의 7배가 넘는 속도로 메탄 얼음 구름을 맹렬하게 휘몰아쳐요.' },
+    { id: 'n2', planetIdx: 7, name: '역행 위성 트리톤과 질소 간헐천', icon: '⛲', rarity: '희귀', stat: '-235°C · 8km 질소 기둥', fact: '해왕성 최대 위성 트리톤은 행성 자전과 반대 방향으로 도는 역행 위성으로, 카이퍼 벨트에서 중력에 포획된 천체로 추정돼요. 영하 235°C의 얼어붙은 지표에서 검은 질소 간헐천을 8km 상공까지 뿜어내요.' },
+    { id: 'n3', planetIdx: 7, name: '내부 열원 2.6배 에너지', icon: '🔥', rarity: '희귀', stat: '받는 태양열의 2.6배 방출', fact: '해왕성은 태양에서 지구보다 30배나 멀어 햇빛의 세기가 지구의 1/900에 불과해요. 그럼에도 태양으로부터 받는 열의 2.6배에 달하는 자체 내부 열을 방출해 강력한 폭풍과 대기를 활발하게 움직여요.' },
+    { id: 'n4', planetIdx: 7, name: '165년 만의 첫 완주', icon: '📅', rarity: '일반', stat: '1846년 발견 → 2011년 1공전', fact: '해왕성은 태양을 한 바퀴 공전하는 데 지구 시간으로 약 165년이 걸려요. 1846년 인류가 처음 발견한 이래 무려 165년이 지난 2011년 7월이 되어서야 비로소 첫 1년(1공전)을 마쳤어요.' },
+    { id: 'n5', planetIdx: 7, name: '초이온수(Superionic Water) 맨틀', icon: '⚛️', rarity: '전설', stat: '검고 뜨거운 고체+액체 물', fact: '해왕성 깊은 맨틀의 극한 압력과 수천 도의 고온 아래에서 물은 지구에 없는 "초이온수" 상태로 변해요. 산소 원자는 단단한 고체 결정 격자를 이루고 그 사이로 수소 이온이 액체처럼 흐르는 검고 뜨거운 신비한 얼음이에요.' },
+    // 삼체 보너스 도감 (8) — 실제 천체물리학 사실
+    { id: 't0', planetIdx: 8, name: '알파 센타우리 삼중성계', icon: '✨', rarity: '일반', stat: '지구에서 약 4.37광년 거리', fact: '태양계에서 가장 가까운 항성계인 알파 센타우리는 태양과 비슷한 A·B 쌍성과 적색 왜성 프록시마 센타우리 세 별로 이루어진 실제 삼중성계예요.' },
+    { id: 't1', planetIdx: 8, name: '가장 가까운 외계행성 프록시마 b', icon: '🪐', rarity: '일반', stat: '공전 주기 약 11.2일 · 골디락스 존', fact: '2016년 발견된 프록시마 센타우리 b는 지구에서 약 4.24광년 떨어진 가장 가까운 외계행성으로, 모항성의 생명가능지대 안을 11.2일마다 공전해요.' },
+    { id: 't2', planetIdx: 8, name: '푸앵카레와 삼체 문제 카오스', icon: '🌀', rarity: '희귀', stat: '초기 조건 민감성 · 일반해 부재', fact: '1887년 수학자 앙리 푸앵카레는 세 천체가 서로 중력으로 끌어당기는 삼체 문제에 일반적인 닫힌 해석해가 없으며, 미세한 오차가 궤도를 예측 불가능하게 만드는 카오스 이론의 토대를 열었어요.' },
+    { id: 't3', planetIdx: 8, name: '적색 왜성 슈퍼플레어', icon: '☀️', rarity: '희귀', stat: '지구 도달 X선 수백 배 폭풍', fact: '프록시마 센타우리 같은 적색 왜성은 크기는 작지만 자기 활동이 격렬해 태양보다 훨씬 강력한 슈퍼플레어를 자주 방출하며, 가까운 행성의 대기를 벗겨낼 수 있어요.' },
+    { id: 't4', planetIdx: 8, name: '조석 고정(Tidal Locking)', icon: '🌓', rarity: '전설', stat: '영원한 낮과 영원한 밤의 경계', fact: '적색 왜성의 생명가능지대는 별과 매우 가까워 행성이 강한 조석력으로 자전과 공전이 동기화되기 쉬워요. 한쪽은 영원한 낮, 반대쪽은 영원한 밤이 이어지는 극한 기후가 나타나요.' },
+    { id: 't5', planetIdx: 8, name: '성간 광돛(Light Sail) 추진', icon: '🚀', rarity: '전설', stat: '초강력 레이저로 광속 20% 도전', fact: '브레이크스루 스타샷 같은 실제 성간 탐사 구상은 초경량 나노 탐사선에 얇은 광돛을 달고 지구에서 강력한 레이저를 쏘아 광속의 약 20%로 가속해 20년 만에 알파 센타우리에 도달하는 것을 목표로 해요.' }
+  ];
+
+  // 72문제 100% 순수 천문학·행성과학·물리·우주탐사 퀴즈 (행성당 8문제)
+  var QUIZZES = [
+    [
+      { q: '태양계 8개 행성 중 크기가 가장 작고 태양에 가장 가까운 행성은?', opts: ['수성', '화성', '금성', '해왕성'], ans: 0, exp: '수성의 지름은 약 4,879km로 태양계 8개 행성 중 가장 작으며 평균 거리는 약 0.39AU예요.' },
+      { q: '수성이 태양 주위를 한 바퀴 공전하는 데 걸리는 시간은?', opts: ['약 365일', '약 88일', '약 225일', '약 687일'], ans: 1, exp: '태양과 가장 가까워 케플러 법칙에 따라 공전 속도가 가장 빠르며 약 88일 만에 1년을 보내요.' },
+      { q: '수성의 낮(+430℃)과 밤(−180℃) 온도 차가 약 600℃로 큰 이유는?', opts: ['바다가 넓어서', '자전이 매우 빨라서', '대기가 거의 없어서', '고리가 두꺼워서'], ans: 2, exp: '열을 가두거나 순환시킬 대기가 거의 없어 햇빛을 받는 곳은 극도로 뜨겁고 밤면은 급격히 식어요.' },
+      { q: '수성 내부에서 거대한 금속 철 핵이 차지하는 반지름 비율은?', opts: ['약 20%', '약 35%', '약 50%', '약 85%'], ans: 3, exp: '수성은 행성 크기에 비해 철 핵의 비중이 매우 높아 전체 반지름의 약 85%를 차지해요.' },
+      { q: '수성이 2번 공전할 때 3번 자전하는 운동 관계를 무엇이라 하나요?', opts: ['3:2 자전-공전 공명', '동주기 자전', '역자전', '세차 운동'], ans: 0, exp: '3:2 공명 때문에 수성 표면에서 해가 다시 같은 위치에 오는 태양일은 약 176일에 달해요.' },
+      { q: '수성 표면에서 지름 약 1,550km에 달하는 거대한 충돌 분지 이름은?', opts: ['마리너 협곡', '칼로리스 분지', '올림푸스 분지', '헬라스 분지'], ans: 1, exp: '칼로리스 분지는 태양계 초기 거대 소행성 충돌로 형성된 수성 최대의 충돌 지형이에요.' },
+      { q: '2011~2015년 수성 궤도를 돌며 표면과 자기장을 관측한 탐사선은?', opts: ['주노호', '카시니호', '메신저호', '인사이트호'], ans: 2, exp: 'NASA의 메신저(MESSENGER)호가 수성 전역을 정밀 매핑했으며 이후 베피콜롬보 탐사선이 뒤를 이었어요.' },
+      { q: '유럽우주국(ESA)과 일본(JAXA)이 공동으로 보낸 수성 탐사선은?', opts: ['보이저 2호', '파커 태양 탐사선', '뉴호라이즌스호', '베피콜롬보호'], ans: 3, exp: '베피콜롬보(BepiColombo)는 두 개의 궤도선으로 수성의 자기장과 내부 구조를 정밀 탐사하기 위해 발사되었어요.' }
+    ],
+    [
+      { q: '금성이 수성보다 더 뜨거운(약 465℃) 가장 큰 과학적 원인은?', opts: ['이산화탄소 폭주 온실효과', '태양에 더 가까워서', '핵융합이 일어나서', '자전이 초고속이라서'], ans: 0, exp: '금성 대기의 약 96.5%를 차지하는 두꺼운 CO₂가 적외선 복사를 가두어 강한 온실효과를 일으켜요.' },
+      { q: '금성의 지표면 대기압은 지구 해수면 대기압의 약 몇 배인가요?', opts: ['약 1배', '약 92배', '약 0.01배', '약 10배'], ans: 1, exp: '금성 지표의 대기압은 약 92기압으로 지구 바다 수심 약 900m 아래의 수압과 비슷해요.' },
+      { q: '금성의 자전 방향과 자전축 기울기로 옳은 설명은?', opts: ['지구와 같고 23.4°', '98° 누워 자전', '동→서 역자전(약 177°)', '자전하지 않음'], ans: 2, exp: '금성은 다른 대부분 행성과 반대로 동쪽에서 서쪽으로 자전해 태양이 서쪽에서 떠요.' },
+      { q: '금성의 항성 자전 주기(약 243일)와 공전 주기(약 225일)의 관계는?', opts: ['자전이 10배 빠름', '둘이 정확히 같음', '하루가 10시간임', '자전 주기가 1년보다 김'], ans: 3, exp: '금성은 매우 느리게 역자전하여 한 바퀴 자전하는 시간이 공전 주기보다 약 18일 더 길어요.' },
+      { q: '금성 상공을 덮어 햇빛을 강하게 반사하는 구름의 주성분은?', opts: ['황산 방울', '수증기', '메탄 얼음', '암모니아'], ans: 0, exp: '짙은 황산 구름의 높은 반사율(알베도) 덕분에 금성은 밤하늘에서 달 다음으로 밝게 보여요.' },
+      { q: '금성에서 가장 높은 산악 지대(높이 약 11km)의 이름은?', opts: ['올림푸스 산', '맥스웰 산맥', '에베레스트 산', '베로나 절벽'], ans: 1, exp: '금성 북반구 이슈타르 테라에 위치한 맥스웰 산맥이 금성의 최고봉이에요.' },
+      { q: '금성의 고온·고압 지표에 최초 착륙해 사진을 전송한 탐사선 시리즈는?', opts: ['바이킹호', '아폴로호', '베네라호', '주노호'], ans: 2, exp: '구소련의 베네라(Venera) 탐사선들은 극한 환경을 견디며 금성 표면 사진과 대기 데이터를 보냈어요.' },
+      { q: '금성이 크기와 질량이 비슷해 흔히 불리는 별명은?', opts: ['얼음 거인', '붉은 행성', '고리 행성', '지구의 쌍둥이 행성'], ans: 3, exp: '금성의 지름(약 12,104km)은 지구의 약 95%로 지구형 행성 중 가장 크기가 비슷해요.' }
+    ],
+    [
+      { q: '지구 건조 대기를 구성하는 가장 많은 두 기체의 비율은?', opts: ['질소 78% · 산소 21%', '산소 78% · 질소 21%', '이산화탄소 95% · 질소 5%', '수소 75% · 헬륨 25%'], ans: 0, exp: '지구 대기는 질소가 약 78%, 산소가 약 21%, 아르곤 등 기타 기체가 약 1%를 차지해요.' },
+      { q: '지구에 뚜렷한 사계절이 반복되는 가장 근본적인 이유는?', opts: ['태양 크기가 변해서', '자전축이 약 23.4° 기울어져서', '달이 빛을 가려서', '해류가 멈춰서'], ans: 1, exp: '기울어진 자전축을 유지하며 공전하므로 계절마다 태양의 남중 고도와 낮 길이가 달라져요.' },
+      { q: '태양풍의 고에너지 하전 입자로부터 지구를 보호하는 방패는?', opts: ['대륙 빙하', '해수면 파도', '지구 자기장(자기권)', '오존층만의 반사'], ans: 2, exp: '외핵의 액체 철 대류가 만드는 쌍극자 자기장이 태양풍 입자를 튕겨내고 극지방에 오로라를 만들어요.' },
+      { q: '지구 전체 표면에서 액체 상태의 바다가 차지하는 비율은 약 얼마인가요?', opts: ['약 29%', '약 50%', '약 88%', '약 71%'], ans: 3, exp: '지구 표면의 약 71%가 바다로 덮여 있어 대기 온도를 완만하게 유지하고 수순환을 일으켜요.' },
+      { q: '성층권에 분포하며 태양의 해로운 자외선을 흡수하는 층은?', opts: ['오존층', '대류권', '외핵층', '암석권'], ans: 0, exp: '오존(O₃) 분자가 자외선 에너지를 흡수해 지표면 생명체의 DNA 손상을 막아줘요.' },
+      { q: '대륙 이동, 화산 활동, 지진 발생을 통합적으로 설명하는 지구과학 이론은?', opts: ['빅뱅 이론', '판 구조론', '상대성 이론', '조석 가속론'], ans: 1, exp: '지각과 상부 맨틀로 이루어진 여러 판이 움직이고 충돌·섭입하며 다양한 지각 변동을 일으켜요.' },
+      { q: '달이 지구에 미치는 대표적인 과학적 영향으로 옳은 것은?', opts: ['지구 온도를 400℃로 올림', '지구의 공전을 멈춤', '조석 현상과 자전축 안정화', '산소를 직접 생산함'], ans: 2, exp: '달의 중력은 밀물·썰물(조석)을 만들고 지구 자전축 기울기가 크게 흔들리지 않도록 안정시켜 줘요.' },
+      { q: '태양과 지구 사이의 평균 거리(약 1억 5천만 km)를 나타내는 천문 단위는?', opts: ['1광년', '1파섹', '1마일', '1 AU (천문단위)'], ans: 3, exp: '1 AU(Astronomical Unit)는 태양계 내부 거리를 비교할 때 기준으로 사용하는 단위예요.' }
+    ],
+    [
+      { q: '화성의 표면이 붉게 보이는 주된 화학 성분은?', opts: ['산화철(녹)', '구리 기체', '용암 바다', '붉은 산호'], ans: 0, exp: '토양과 암석에 철이 산소와 결합한 산화철 성분이 풍부하게 퍼져 있어 붉은빛을 띠어요.' },
+      { q: '태양계에서 가장 높은 높이 약 21.9km의 화성 순상 화산은?', opts: ['맥스웰 산', '올림푸스 산', '베수비오 산', '마우나케아'], ans: 1, exp: '올림푸스 산은 에베레스트 산(약 8.8km)의 2.5배가 넘는 거대한 화산이에요.' },
+      { q: '화성 적도 부근에 뻗어 있는 길이 약 4,000km의 거대 협곡은?', opts: ['그랜드 캐니언', '칼로리스 분지', '마리너 협곡', '마리아나 해구'], ans: 2, exp: '마리너 협곡(Valles Marineris)은 화성 지각 균열과 침식으로 형성된 초대형 협곡이에요.' },
+      { q: '화성의 대기 성분과 지표 대기압에 대한 설명으로 옳은 것은?', opts: ['질소 78%, 지구와 같음', '산소 90%, 지구의 10배', '황산 구름, 지구의 92배', 'CO₂ 약 95%, 지구의 약 0.6%'], ans: 3, exp: '화성 대기는 매우 희박해 지구 해수면 대기압의 1%도 되지 않는 약 0.6% 수준이에요.' },
+      { q: '화성 주위를 공전하는 두 개의 불규칙한 작은 위성은?', opts: ['포보스와 데이모스', '이오와 유로파', '타이탄과 레아', '트리톤과 네레이드'], ans: 0, exp: '포보스와 데이모스는 포획된 소행성과 비슷한 감자 모양의 작은 위성이에요.' },
+      { q: '화성 양극에 있는 하얀 ‘극관’을 이루는 주된 물질은?', opts: ['소금과 모래', '물 얼음과 드라이아이스(CO₂)', '액체 메탄', '황산 결정'], ans: 1, exp: '물 얼음 위에 겨울철 얼어붙은 이산화탄소(드라이아이스)가 계절마다 늘었다 줄었다 해요.' },
+      { q: '화성에도 지구처럼 사계절이 나타나는 이유는?', opts: ['위성이 2개라서', '공전 궤도가 정원이라서', '자전축이 약 25° 기울어져서', '화산이 활발해서'], ans: 2, exp: '지구의 23.4°와 비슷한 약 25.2°의 자전축 기울기 덕분에 뚜렷한 계절 변화가 생겨요.' },
+      { q: '화성에서의 하루(1솔, 태양일) 길이는 약 얼마인가요?', opts: ['약 9시간 55분', '약 58일', '약 16시간', '약 24시간 37분'], ans: 3, exp: '화성의 하루 길이는 지구와 약 37분밖에 차이 나지 않아 매우 비슷해요.' }
+    ],
+    [
+      { q: '태양계 8개 행성 중 가장 큰 목성의 주된 구성 기체는?', opts: ['수소와 헬륨', '질소와 산소', '이산화탄소와 메탄', '아르곤과 네온'], ans: 0, exp: '목성은 질량 대부분이 수소와 헬륨으로 이루어진 거대 가스 행성이에요.' },
+      { q: '목성이 한 바퀴 자전하는 데 걸리는 시간은 약 얼마인가요?', opts: ['약 24시간', '약 9시간 55분', '약 243일', '약 16시간'], ans: 1, exp: '태양계 행성 중 자전 속도가 가장 빨라 적도가 부풀어 오른 납작한 타원체 모양이에요.' },
+      { q: '목성 남반구에서 수백 년째 회전 중인 거대한 붉은 폭풍 ‘대적점’의 정체는?', opts: ['화산 분출구', '충돌 크레이터', '고기압성 소용돌이 폭풍', '액체 금속 호수'], ans: 2, exp: '대적점은 지구보다 큰 규모의 반시계 방향 고기압 폭풍이에요.' },
+      { q: '갈릴레이 위성 4개(이오·유로파·가니메데·칼리스토) 중 태양계 최대 위성은?', opts: ['이오', '유로파', '칼리스토', '가니메데'], ans: 3, exp: '가니메데는 지름 약 5,268km로 수성보다 크며 자체 자기장을 가지고 있어요.' },
+      { q: '두꺼운 얼음 지각 아래 액체 바다가 있어 우주생물학이 주목하는 목성 위성은?', opts: ['유로파', '포보스', '데이모스', '달'], ans: 0, exp: '목성의 조석 가열 덕분에 얼음 아래에 깊은 액체 물 바다가 존재할 것으로 추정돼요.' },
+      { q: '태양계에서 화산 활동이 가장 활발하게 일어나는 목성의 위성은?', opts: ['유로파', '이오', '엔셀라두스', '미란다'], ans: 1, exp: '이오는 목성과의 강한 조석력 때문에 내부가 뜨겁게 가열되어 수백 개의 화산이 분출해요.' },
+      { q: '목성이 태양계 행성 중 가장 강력한 자기장을 형성하는 원인은?', opts: ['고리가 철로 되어 있어서', '구름이 마찰해서', '내부 액체 금속 수소 대류', '태양풍을 흡수해서'], ans: 2, exp: '초고압 아래 금속처럼 전기가 통하는 액체 금속 수소층의 빠른 회전과 대류가 거대 자기장을 만들어요.' },
+      { q: '2016년부터 목성 극궤도를 돌며 대기와 자기장을 관측 중인 탐사선은?', opts: ['메신저호', '뉴호라이즌스호', '마리너호', '주노(Juno)호'], ans: 3, exp: '주노 탐사선은 목성 깊은 대기층의 물 함량, 오로라, 중력장을 정밀 측정하고 있어요.' }
+    ],
+    [
+      { q: '토성의 평균 밀도(약 0.69 g/cm³)를 액체 물(1.0)과 비교하면?', opts: ['물보다 낮아 이론상 물에 뜬다', '물보다 10배 무겁다', '철과 같다', '지구와 같다'], ans: 0, exp: '토성은 태양계 8개 행성 중 평균 밀도가 가장 낮은 가스 거인이에요.' },
+      { q: '토성의 크고 화려한 고리를 이루고 있는 주된 물질은?', opts: ['뜨거운 마그마', '얼음과 암석 조각', '액체 철 방울', '고체 구리판'], ans: 1, exp: '크기가 먼지 알갱이부터 집채만 한 덩어리까지 다양한 얼음·암석 입자들이 궤도를 돌고 있어요.' },
+      { q: '두꺼운 질소 대기와 액체 메탄 호수를 가진 토성 최대 위성은?', opts: ['이오', '가니메데', '타이탄', '트리톤'], ans: 2, exp: '타이탄은 태양계에서 유일하게 짙은 대기와 액체(메탄·에탄) 강과 호수를 가진 위성이에요.' },
+      { q: '남극 균열에서 우주로 얼음 물기둥(간헐천)을 뿜어내는 토성의 위성은?', opts: ['포보스', '칼리스토', '오베론', '엔셀라두스'], ans: 3, exp: '물기둥 속에서 유기물과 수소 분자가 검출되어 지하 바다 환경이 활발히 연구되고 있어요.' },
+      { q: '토성 북극 상공에서 카시니호가 선명하게 촬영한 제트기류 모양은?', opts: ['육각형', '오각별', '정사각형', '일직선'], ans: 0, exp: '북극을 둘러싼 거대한 육각형 구름 패턴은 대기 유체역학의 대표적 현상이에요.' },
+      { q: '토성과 태양 사이의 평균 거리는 약 얼마인가요?', opts: ['약 1 AU', '약 9.5 AU', '약 30 AU', '약 0.7 AU'], ans: 1, exp: '토성은 태양에서 약 14억 km(약 9.5AU) 떨어진 외행성이에요.' },
+      { q: '토성이 태양을 한 바퀴 공전하는 데 걸리는 시간은 약 얼마인가요?', opts: ['약 1년', '약 12년', '약 29.5년', '약 84년'], ans: 2, exp: '먼 궤도를 따라 천천히 공전해 약 29.5지구년이 지나야 토성의 1년이 끝나요.' },
+      { q: '2004~2017년 토성 궤도를 돌며 타이탄 착륙선을 투하한 임무는?', opts: ['주노', '메신저', '바이킹', '카시니-하위헌스'], ans: 3, exp: '카시니 궤도선과 하위헌스 착륙선은 토성계 탐사에 혁명적인 관측 자료를 남겼어요.' }
+    ],
+    [
+      { q: '천왕성의 자전축 기울기가 약 97.8°라는 사실이 의미하는 바는?', opts: ['옆으로 누워 구르듯 자전한다', '자전하지 않는다', '지구보다 더 빨리 공전한다', '고리가 사라졌다'], ans: 0, exp: '거의 눕혀진 채로 자전하기 때문에 고리와 위성 궤도도 세로로 서 있는 모습으로 보여요.' },
+      { q: '천왕성이 부드러운 청록빛(시안색)으로 보이는 주된 이유는?', opts: ['표면이 액체 바다라서', '대기 중 메탄이 붉은빛을 흡수해서', '구름이 철로 되어서', '오존이 전혀 없어서'], ans: 1, exp: '상층 대기의 메탄 가스가 태양광의 붉은 파장을 흡수하고 푸른 파장을 반사하기 때문이에요.' },
+      { q: '태양계 행성 중 대기 최저 온도(약 −224℃)가 관측된 행성은?', opts: ['수성', '목성', '천왕성', '금성'], ans: 2, exp: '천왕성은 내부에서 방출하는 열이 다른 거대 행성보다 매우 적어 극도로 낮은 온도를 기록했어요.' },
+      { q: '천왕성의 고리가 토성처럼 밝지 않고 희미하게 보이는 이유는?', opts: ['고리가 불타고 있어서', '물방울로 되어서', '태양과 너무 가까워서', '입자가 어둡고 폭이 좁아서'], ans: 3, exp: '어두운 유기물·암석 성분의 미세 입자들로 이루어진 가느다란 고리가 세로 방향으로 둘러져 있어요.' },
+      { q: '약 20km 높이의 거대 절벽 ‘베로나 루페스’가 있는 천왕성 위성은?', opts: ['미란다', '이오', '포보스', '타이탄'], ans: 0, exp: '미란다는 지각이 부서졌다 다시 뭉친 듯한 기복 심한 지형과 태양계 최고 절벽을 지녔어요.' },
+      { q: '현재까지 천왕성 가까이 비행하며 근접 탐사한 유일한 우주선은?', opts: ['카시니호', '보이저 2호', '주노호', '아폴로 11호'], ans: 1, exp: '1986년 보이저 2호가 천왕성을 스쳐 지나가며 새 위성들과 고리, 기울어진 자기장을 발견했어요.' },
+      { q: '천왕성이 태양 주위를 한 바퀴 공전하는 데 걸리는 시간은?', opts: ['약 12년', '약 29.5년', '약 84년', '약 165년'], ans: 2, exp: '공전 주기 약 84년 동안 극지방은 각각 약 42년의 낮과 42년의 밤을 겪어요.' },
+      { q: '천왕성과 해왕성을 목성·토성과 구분해 부르는 행성 분류는?', opts: ['암석 행성', '왜소 행성', '적색 왜성', '얼음 거인'], ans: 3, exp: '수소·헬륨보다 물·암모니아·메탄 등 무거운 휘발성 성분(얼음)의 맨틀 비중이 높아 얼음 거인이라 불러요.' }
+    ],
+    [
+      { q: '해왕성은 태양에서 평균 약 30AU 떨어진 몇 번째 행성인가요?', opts: ['8번째 행성', '7번째 행성', '6번째 행성', '5번째 행성'], ans: 0, exp: '2006년 명왕성이 왜소행성으로 재분류되면서 해왕성은 태양계 8번째이자 가장 먼 행성이에요.' },
+      { q: '해왕성 상층 대기에서 관측된 태양계 최강 바람의 속도는?', opts: ['시속 약 50km', '시속 2,100km 이상', '시속 약 100km', '바람이 거의 없음'], ans: 1, exp: '초속 약 600m에 달하는 초음속 강풍이 행성 적도를 따라 몰아쳐요.' },
+      { q: '해왕성이 1846년 망원경 관측 전에 먼저 발견된 독특한 과정은?', opts: ['유성이 떨어져서', '달에서 반사되어서', '천왕성 궤도 섭동의 수학적 예측', '무선 신호 수신'], ans: 2, exp: '르베리에와 애덤스가 천왕성 궤도의 미세한 흔들림을 계산해 위치를 예측했고 갈레가 관측해냈어요.' },
+      { q: '해왕성 최대 위성 ‘트리톤’의 가장 눈에 띄는 공전 특징은?', opts: ['자전하지 않음', '태양을 직접 공전함', '정지 위성임', '행성 자전과 반대(역행) 공전'], ans: 3, exp: '트리톤은 카이퍼 벨트에서 중력에 포획된 천체로 추정되며 질소 간헐천을 뿜어내요.' },
+      { q: '해왕성이 태양을 한 바퀴 공전하는 데 걸리는 시간은 약 얼마인가요?', opts: ['약 165년', '약 29.5년', '약 84년', '약 12년'], ans: 0, exp: '1846년 발견 이후 지구 시간으로 약 165년이 지난 2011년에야 첫 공전을 마쳤어요.' },
+      { q: '보이저 2호가 해왕성 대기에서 발견했던 지구 크기의 어두운 폭풍 이름은?', opts: ['대적점', '대암점', '칼로리스', '오리온 폭풍'], ans: 1, exp: '대암점은 목성의 대적점과 달리 몇 년 주기로 사라졌다 새로 생기는 역동적인 폭풍이에요.' },
+      { q: '해왕성 내부 초고압 맨틀에서 존재할 가능성이 높은 상태는?', opts: ['액체 용암 바다', '산소 구름층', '물·메탄·암모니아 초이온수층', '순수 금 코어'], ans: 2, exp: '수백만 기압의 고압·고온 아래 물과 암모니아, 메탄이 이온화된 유체·초이온 얼음층을 이뤄요.' },
+      { q: '1989년 해왕성과 트리톤을 인류 최초로 근접 통과해 촬영한 탐사선은?', opts: ['메신저호', '파이어니어 1호', '주노호', '보이저 2호'], ans: 3, exp: '보이저 2호는 목성·토성·천왕성·해왕성 4개 거대 행성을 모두 근접 탐사한 유일한 탐사선이에요.' }
+    ],
+    [
+      { q: '태양계에서 가장 가까운 삼중성계 ‘알파 센타우리’까지의 거리는 약 얼마인가요?', opts: ['약 4.37광년', '약 430광년', '약 100만 광년', '약 0.5광년'], ans: 0, exp: '알파 센타우리 A·B와 프록시마 센타우리로 이루어진 삼중성계는 지구에서 약 4.37광년 떨어져 있어요.' },
+      { q: '지구에서 가장 가까운 외계행성으로 알려진 ‘프록시마 센타우리 b’의 모항성 유형은?', opts: ['청색 초거성', '적색 왜성', '중성자별', '백색 왜성'], ans: 1, exp: '프록시마 센타우리는 태양 질량의 약 12% 수준인 작고 차가운 적색 왜성이에요.' },
+      { q: '세 천체의 중력 운동인 ‘삼체 문제’에서 카오스(초기 조건 민감성)를 밝힌 수학자는?', opts: ['갈릴레오 갈릴레이', '에드윈 허블', '앙리 푸앵카레', '알렉산더 플레밍'], ans: 2, exp: '프랑스 수학자 앙리 푸앵카레는 삼체 문제에 일반적인 해석해가 없음을 보이며 현대 카오스 이론을 열었어요.' },
+      { q: '적색 왜성 주변의 가까운 행성에서 대기가 유실되기 쉬운 주된 천체물리적 원인은?', opts: ['중력이 0이라서', '행성이 너무 멀어서', '별이 빛을 내지 않아서', '강력한 항성 플레어와 항성풍'], ans: 3, exp: '적색 왜성은 강력한 X선·자외선 슈퍼플레어를 자주 방출해 근접 궤도 행성의 대기를 서서히 벗겨낼 수 있어요.' },
+      { q: '행성이 항성에 매우 가까워 한쪽 면만 계속 별을 향하게 되는 현상은?', opts: ['조석 고정(Tidal Locking)', '적색 편이', '중력 렌즈', '세차 운동'], ans: 0, exp: '강한 조석력 때문에 자전 주기와 공전 주기가 같아져 영원한 낮과 밤이 나뉘는 조석 고정이 일어나요.' },
+      { q: '행성 표면에 액체 상태의 물이 존재할 수 있는 항성 주변 거리 범위를 무엇이라 하나요?', opts: ['로슈 한계', '생명가능지대(골디락스 존)', '사건의 지평선', '카이퍼 벨트'], ans: 1, exp: '너무 뜨겁지도 차갑지도 않아 액체 물이 유지될 수 있는 영역을 생명가능지대(골디락스 존)라고 불러요.' },
+      { q: '두 큰 천체의 중력과 원심력이 균형을 이루어 작은 물체가 안정적으로 머물 수 있는 지점은?', opts: ['근일점', '천정', '라그랑주 점', '원일점'], ans: 2, exp: '제한 삼체 문제에서 도출된 5개의 라그랑주 점(L1~L5)은 제임스 웹 우주망원경 배치 등에 실제 활용돼요.' },
+      { q: '초경량 우주선에 얇은 반사막을 달고 레이저 빛의 복사압으로 가속하는 성간 탐사 개념은?', opts: ['증기 기관 추진', '낙하산 항법', '석탄 로켓', '광돛(Light Sail) 추진'], ans: 3, exp: '브레이크스루 스타샷 구상은 지상 레이저로 광돛을 밀어 광속의 약 20%까지 가속하는 기술을 연구해요.' }
+    ]
+  ];
+
+  // =========================================================================
+  // 4. 영구 수집 도감 시스템 (localStorage 'ssr_codex_v3')
+  // =========================================================================
+  function loadCodexStore() {
+    var def = { items: {}, runs: 0, totalCollected: 0 };
+    var raw = readStore(CODEX_STORAGE_KEY, null);
+    if (!raw || typeof raw !== 'object') return def;
+    return {
+      items: (raw.items && typeof raw.items === 'object') ? raw.items : {},
+      runs: Number(raw.runs) || 0,
+      totalCollected: Number(raw.totalCollected) || 0
+    };
+  }
+  var codexStore = loadCodexStore();
+  function saveCodexStore() { writeStore(CODEX_STORAGE_KEY, codexStore); }
+
+  function getCodexCounts() {
+    var unlocked = 0, common = 0, rare = 0, legend = 0, triUnlocked = 0;
+    CODEX_ITEMS.forEach(function (it) {
+      if (codexStore.items[it.id] && codexStore.items[it.id].count > 0) {
+        if (it.planetIdx < 8) {
+          unlocked++;
+          if (it.rarity === '일반') common++;
+          else if (it.rarity === '희귀') rare++;
+          else legend++;
+        } else {
+          triUnlocked++;
+        }
+      }
+    });
+    return { unlocked: unlocked, total: 48, common: common, rare: rare, legend: legend, triUnlocked: triUnlocked, triTotal: 6 };
+  }
+  function isTrisolarisUnlocked() { return getCodexCounts().unlocked >= 48; }
+  function getPlanetCodexItems(planetIdx) {
+    return CODEX_ITEMS.filter(function (it) { return it.planetIdx === planetIdx; });
+  }
+  function getPlanetUnlockedCount(planetIdx) {
+    return getPlanetCodexItems(planetIdx).filter(function (it) { return codexStore.items[it.id] && codexStore.items[it.id].count > 0; }).length;
+  }
+  function rarityColor(r) {
+    return r === '전설' ? '#fbbf24' : (r === '희귀' ? '#c084fc' : '#38bdf8');
+  }
+  function rarityClass(r) {
+    return r === '전설' ? 'r-legend' : (r === '희귀' ? 'r-rare' : 'r-common');
+  }
+
+  // 스마트 가중치 선택: 미수집 아이템 우선 (78% 확률), 보스전 보상은 전설/희귀 우선
+  function pickCodexItemForPlanet(planetIdx, preferHighRarity) {
+    var pool = getPlanetCodexItems(planetIdx);
+    var uncollected = pool.filter(function (it) { return !codexStore.items[it.id] || codexStore.items[it.id].count <= 0; });
+    if (uncollected.length > 0 && (preferHighRarity || Math.random() < 0.78)) {
+      if (preferHighRarity) {
+        var high = uncollected.filter(function (it) { return it.rarity === '전설' || it.rarity === '희귀'; });
+        if (high.length > 0) return high[Math.floor(Math.random() * high.length)];
+      }
+      return uncollected[Math.floor(Math.random() * uncollected.length)];
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  var toastTimer = null;
+  function showCodexToast(item, isNew, count) {
+    var el = byId('codexToast');
+    if (!el) return;
+    var c = getCodexCounts();
+    el.className = 'codex-toast show ' + (item.rarity === '전설' ? 'rarity-legend' : (item.rarity === '희귀' ? 'rarity-rare' : ''));
+    if (isNew) {
+      el.innerHTML =
+        '<div class="ct-top"><span>✨ NEW 도감 획득!</span><span>' + c.unlocked + ' / ' + c.total + '</span></div>' +
+        '<div class="ct-title"><span>' + item.icon + '</span><span>' + escHtml(item.name) + '</span><span class="rarity-pill ' + rarityClass(item.rarity) + '">' + item.rarity + '</span></div>' +
+        '<div class="ct-desc">' + escHtml(item.stat) + '</div>';
+    } else {
+      el.innerHTML =
+        '<div class="ct-top"><span>📖 도감 데이터 축적 (×' + count + ')</span><span>+350점</span></div>' +
+        '<div class="ct-title"><span>' + item.icon + '</span><span>' + escHtml(item.name) + '</span></div>' +
+        '<div class="ct-desc">' + escHtml(item.stat) + '</div>';
+    }
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 3200);
+  }
+
+  function awardCodexItem(item, silentToast) {
+    var wasUnlocked = isTrisolarisUnlocked();
+    var rec = codexStore.items[item.id];
+    var isNew = !rec || rec.count <= 0;
+    if (isNew) {
+      codexStore.items[item.id] = { count: 1, unlockedAt: Date.now() };
+    } else {
+      rec.count += 1;
+    }
+    codexStore.totalCollected += 1;
+    saveCodexStore();
+    playDiscoverySfx(isNew);
+    var nowUnlocked = isTrisolarisUnlocked();
+    if (!wasUnlocked && nowUnlocked) {
+      playVictorySfx();
+      var el = byId('codexToast');
+      if (el) {
+        el.className = 'codex-toast show rarity-legend';
+        el.innerHTML =
+          '<div class="ct-top"><span>🌌 태양계 도감 48/48 완성!</span><span>UNLOCKED!</span></div>' +
+          '<div class="ct-title"><span>💧 히든 행성 [삼체] 해금!</span></div>' +
+          '<div class="ct-desc">홈 화면 또는 해왕성 클리어 후 알파 센타우리 삼체 행성으로 워프할 수 있습니다!</div>';
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('show'); }, 4800);
+      }
+    } else if (!silentToast) {
+      showCodexToast(item, isNew, codexStore.items[item.id].count);
+    }
+    return { item: item, isNew: isNew, count: codexStore.items[item.id].count };
+  }
+
+  // =========================================================================
+  // 5. 전역 상태 & 배경 소품
+  // =========================================================================
+  var S = null;
+  var rankList = readStore('solar_runner_rank', []);
+  var clearedList = readStore('solar_runner_cleared', []);
+  var playerNick = readStore('solar_runner_nick', '');
+  var selectedStage = 0;
+  var dexReturnTarget = 'home';
+  var dexFilter = 'all';
+  var dexSelectedId = null;
+  var quizKeyFn = null;
+  var qDecks = PLANETS.map(function (_, i) { return shuffle(QUIZZES[i]); });
+
+  var stars = [], meteors = [], particles = [], shockRings = [];
+  var idleTime = 0, lastFrame = 0;
+  var slideHoldKey = false, slideHoldBtn = false, touchStartY = null;
+
+  for (var si = 0; si < 96; si++) {
+    var layer = si < 56 ? 0 : (si < 82 ? 1 : 2);
+    stars.push({
+      x: Math.random() * W, y: Math.random() * (GY - 40),
+      r: layer === 0 ? 0.8 + Math.random() * 0.7 : (layer === 1 ? 1.3 + Math.random() : 2.1),
+      spd: layer === 0 ? 0.14 : (layer === 1 ? 0.3 : 0.5),
+      ph: Math.random() * 6.28
+    });
+  }
+  var jupFar = [
+    { x: 90, y: 120, s: 0.24, ph: 0.3, spd: 0.12 }, { x: 260, y: 155, s: 0.20, ph: 1.7, spd: 0.10 },
+    { x: 460, y: 112, s: 0.22, ph: 2.9, spd: 0.13 }, { x: 670, y: 148, s: 0.25, ph: 4.1, spd: 0.11 },
+    { x: 860, y: 122, s: 0.20, ph: 5.2, spd: 0.12 }
+  ];
+  var jupMid = [
+    { x: 170, y: 210, s: 0.36, ph: 0.8, spd: 0.24 }, { x: 400, y: 236, s: 0.32, ph: 2.1, spd: 0.20 },
+    { x: 620, y: 196, s: 0.40, ph: 3.9, spd: 0.26 }, { x: 820, y: 230, s: 0.34, ph: 5.4, spd: 0.22 }
+  ];
+
+  function getSpeed(stage, pd, totalDist) {
+    return Math.min(11.4, 5.9 + stage * 0.22 + (pd / STAGE_LEN) * 0.78 + Math.min(2.4, totalDist / 20000));
+  }
+  function nextQuiz(stage) {
+    if (!qDecks[stage] || !qDecks[stage].length) qDecks[stage] = shuffle(QUIZZES[stage]);
+    return qDecks[stage].pop();
+  }
+  function isSliding(p) { return p.on && (slideHoldKey || slideHoldBtn || p.slideT > 0); }
+  function feverMult() { return (S && S.fever > 0) ? 2 : 1; }
+
+  function spawnParticles(x, y, n, col, burstMode) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * 6.283;
+      var sp = burstMode ? (1.6 + Math.random() * 4.4) : (Math.random() * 2.6);
+      particles.push({
+        x: x, y: y,
+        vx: burstMode ? Math.cos(a) * sp : (Math.random() - 0.5) * 3.2,
+        vy: burstMode ? Math.sin(a) * sp : (-Math.random() * 2.4 - 0.2),
+        l: 22 + Math.random() * 18, ml: 40, c: col,
+        s: 2.4 + Math.random() * 3.4, g: burstMode ? 0.03 : 0.05
+      });
+    }
+  }
+  function addRing(x, y, mr, col) { shockRings.push({ x: x, y: y, r: 6, mr: mr, l: 24, ml: 24, c: col }); }
+  function addPop(x, y, text, col) { if (S) S.pops.push({ x: x, y: y, l: 52, ml: 52, s: text, c: col }); }
+
+  function applyTheme(stage) {
+    var pl = PLANETS[stage] || PLANETS[0];
+    document.documentElement.style.setProperty('--bg0', pl.sky[0]);
+    document.documentElement.style.setProperty('--bg1', pl.sky[1]);
+    document.documentElement.style.setProperty('--glow', pl.orb[0] + '44');
+  }
+
+  var OV_IDS = ['startOverlay', 'dexOverlay', 'rankOverlay', 'quizOverlay', 'pauseOverlay', 'ceremonyCard', 'gameOverOverlay', 'victoryOverlay'];
+  function showOverlay(id) {
+    OV_IDS.forEach(function (name) {
+      var el = byId(name);
+      if (el) el.classList.toggle('show', name === id);
+    });
+    syncControlsUI();
+  }
+  function syncControlsUI() {
+    var active = !!(S && (S.st === 'run' || S.st === 'boss' || S.st === 'pause'));
+    byId('topBtns').classList.toggle('show', active);
+    byId('touchBar').classList.toggle('active', !!(S && (S.st === 'run' || S.st === 'boss')));
+    byId('btnSkip').classList.toggle('show', !!(S && S.st === 'ceremony' && !S.cardShown));
+    byId('btnMute').textContent = soundOn ? '🔊' : '🔇';
+    byId('btnPause').textContent = (S && S.st === 'pause') ? '▶' : '⏸';
+  }
+
+  function renderRankHtml(limit) {
+    if (!rankList.length) {
+      return '<div style="text-align:center;font-size:11.5px;color:#94a3b8;padding:3px 0">아직 기록이 없어요. 첫 기록의 주인공이 되어보세요!</div>';
+    }
+    var out = '', max = Math.min(limit || 5, rankList.length);
+    for (var i = 0; i < max; i++) {
+      var r = rankList[i];
+      var med = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : (i + 1) + '.'));
+      out += '<div class="rk-row"><span>' + med + ' ' + escHtml(r.n) + '</span><span>' + Number(r.s).toLocaleString() + '점</span></div>';
+    }
+    return out;
+  }
+
+  // =========================================================================
+  // 6. 인터랙티브 48종 과학 도감 모달
+  // =========================================================================
+  function openDex(returnTarget) {
+    if (returnTarget) dexReturnTarget = returnTarget;
+    renderDexModal();
+    showOverlay('dexOverlay');
+  }
+
+  function renderDexModal() {
+    var cnt = getCodexCounts();
+    var triOpen = isTrisolarisUnlocked();
+    var pct = Math.round((cnt.unlocked / cnt.total) * 100);
+    var tabs = '<button type="button" class="chip' + (dexFilter === 'all' ? ' active' : '') + '" data-dex="all">태양계 (' + cnt.unlocked + '/48)</button>';
+    PLANETS.forEach(function (p, i) {
+      var u = getPlanetUnlockedCount(i);
+      if (i === 8) {
+        tabs += '<button type="button" class="chip' + (dexFilter === '8' ? ' active' : '') + '" data-dex="8">' + (triOpen ? '🌌 삼체 ' + u + '/6' : '🔒 삼체') + '</button>';
+      } else {
+        tabs += '<button type="button" class="chip' + (dexFilter === String(i) ? ' active' : '') + '" data-dex="' + i + '">' + p.name + ' ' + u + '/6</button>';
+      }
+    });
+
+    var list = dexFilter === 'all'
+      ? CODEX_ITEMS.filter(function (it) { return it.planetIdx < 8; })
+      : getPlanetCodexItems(Number(dexFilter));
+    var planetStrip = '';
+    if (dexFilter !== 'all') {
+      var pl = PLANETS[Number(dexFilter)];
+      planetStrip = '<div class="dex-planet-strip"><b>🪐 ' + pl.name + ' 기본 제원</b> · 거리 ' + pl.distAU + ' · 중력 ' + pl.gr + 'g · 공전 ' + pl.orbit + ' · 온도 ' + pl.temp + ' · 위성 ' + pl.moons + '</div>';
+    }
+
+    var detailHtml = '';
+    if (dexSelectedId) {
+      var selItem = CODEX_ITEMS.filter(function (x) { return x.id === dexSelectedId; })[0];
+      var selRec = selItem ? codexStore.items[selItem.id] : null;
+      if (selItem && selRec && selRec.count > 0) {
+        detailHtml =
+          '<div class="dex-detail">' +
+            '<div class="dex-card-head">' +
+              '<div class="dex-card-title" style="font-size:14.5px">' + selItem.icon + ' ' + escHtml(selItem.name) + ' <span class="cnt-pill">×' + selRec.count + '</span></div>' +
+              '<span class="rarity-pill ' + rarityClass(selItem.rarity) + '">' + PLANETS[selItem.planetIdx].name + ' · ' + selItem.rarity + '</span>' +
+            '</div>' +
+            '<div class="stat-pill">📊 ' + escHtml(selItem.stat) + '</div>' +
+            '<p style="color:#f1f5f9;margin:3px 0 0;font-size:12.5px">' + escHtml(selItem.fact) + '</p>' +
+          '</div>';
+      }
+    }
+
+    var cardsHtml = list.map(function (it) {
+      var rec = codexStore.items[it.id];
+      var owned = rec && rec.count > 0;
+      var pCol = PLANETS[it.planetIdx].orb[0];
+      if (!owned) {
+        return '<div class="dex-card locked">' +
+          '<div class="dex-card-head">' +
+            '<div class="dex-card-title" style="color:#94a3b8">🔒 ???</div>' +
+            '<span class="rarity-pill ' + rarityClass(it.rarity) + '">' + PLANETS[it.planetIdx].name + ' · ' + it.rarity + '</span>' +
+          '</div>' +
+          '<div style="color:#94a3b8;font-size:11px">해당 행성을 탐사하며 빛나는 도감 캡슐을 수집하거나 보스를 격파하세요.</div>' +
+        '</div>';
+      }
+      return '<div class="dex-card" data-cid="' + it.id + '" style="--pcol:' + pCol + ';border-color:' + (dexSelectedId === it.id ? '#fbbf24' : 'rgba(255,255,255,0.18)') + '">' +
+        '<div class="dex-card-head">' +
+          '<div class="dex-card-title">' + it.icon + ' ' + escHtml(it.name) + ' <span class="cnt-pill">×' + rec.count + '</span></div>' +
+          '<span class="rarity-pill ' + rarityClass(it.rarity) + '">' + it.rarity + '</span>' +
+        '</div>' +
+        '<div class="stat-pill">📊 ' + escHtml(it.stat) + '</div>' +
+        '<div style="color:#e2e8f0;font-size:11.2px">' + escHtml(it.fact) + '</div>' +
+      '</div>';
+    }).join('');
+
+    byId('dexOverlay').innerHTML =
+      '<div class="panel">' +
+        '<div class="badge cyan">영구 누적 수집 · 48종 태양계 과학 데이터 + 삼체 히든 6종</div>' +
+        '<h2>📖 태양계 과학 도감</h2>' +
+        '<div class="dex-summary">' +
+          '<div class="dex-bar-wrap">' +
+            '<div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800"><span>태양계 도감 (삼체 해금): ' + cnt.unlocked + ' / ' + cnt.total + ' (' + pct + '%)</span><span style="color:#fde047">누적 수집: ' + codexStore.totalCollected + '회</span></div>' +
+            '<div class="dex-bar-bg"><div class="dex-bar-fill" style="width:' + pct + '%"></div></div>' +
+          '</div>' +
+          '<div style="display:flex;gap:5px;font-size:10.5px;font-weight:800">' +
+            '<span class="rarity-pill r-common">일반 ' + cnt.common + '/16</span>' +
+            '<span class="rarity-pill r-rare">희귀 ' + cnt.rare + '/16</span>' +
+            '<span class="rarity-pill r-legend">전설 ' + cnt.legend + '/16</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="chip-row" id="dexTabs">' + tabs + '</div>' +
+        planetStrip +
+        detailHtml +
+        '<div class="dex-grid" id="dexGrid">' + cardsHtml + '</div>' +
+        '<div class="btn-row"><button class="btn primary" id="btnDexClose" type="button">닫기</button></div>' +
+        '<div class="dex-footer-tools">' +
+          '<button class="mini-tool" id="btnTestUnlockAll" type="button">🧪 테스트: 48/48 즉시 해금</button>' +
+          '<button class="mini-tool" id="btnResetCodex" type="button">🔄 도감 초기화</button>' +
+        '</div>' +
+      '</div>';
+
+    byId('dexTabs').querySelectorAll('.chip').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        dexFilter = btn.getAttribute('data-dex') || 'all';
+        dexSelectedId = null;
+        renderDexModal();
+      });
+    });
+    byId('dexGrid').querySelectorAll('.dex-card[data-cid]').forEach(function (card) {
+      card.addEventListener('click', function () {
+        var cid = card.getAttribute('data-cid');
+        dexSelectedId = (dexSelectedId === cid) ? null : cid;
+        renderDexModal();
+      });
+    });
+    byId('btnTestUnlockAll').addEventListener('click', function () {
+      CODEX_ITEMS.forEach(function (it) {
+        if (it.planetIdx < 8 && (!codexStore.items[it.id] || codexStore.items[it.id].count <= 0)) {
+          codexStore.items[it.id] = { count: 1, unlockedAt: Date.now() };
+          codexStore.totalCollected += 1;
+        }
+      });
+      saveCodexStore();
+      playVictorySfx();
+      renderDexModal();
+    });
+    byId('btnResetCodex').addEventListener('click', function () {
+      codexStore = { items: {}, runs: codexStore.runs, totalCollected: 0 };
+      saveCodexStore();
+      dexSelectedId = null;
+      if (selectedStage === 8) selectedStage = 0;
+      renderDexModal();
+    });
+    byId('btnDexClose').addEventListener('click', function () {
+      if (dexReturnTarget === 'pause') showOverlay('pauseOverlay');
+      else if (dexReturnTarget === 'gameover') showOverlay('gameOverOverlay');
+      else if (dexReturnTarget === 'victory') showOverlay('victoryOverlay');
+      else showHome();
+    });
+  }
+
+  function showRankModal() {
+    byId('rankOverlay').innerHTML =
+      '<div class="panel" style="max-width:440px">' +
+        '<div class="badge">HALL OF FAME</div>' +
+        '<h2>🏆 태양계 러너 순위표</h2>' +
+        '<div class="rk-box">' + renderRankHtml(10) + '</div>' +
+        '<div class="btn-row"><button class="btn primary" id="btnRankClose" type="button">닫기</button></div>' +
+      '</div>';
+    showOverlay('rankOverlay');
+    byId('btnRankClose').addEventListener('click', showHome);
+  }
+
+  function showHome() {
+    quizKeyFn = null;
+    if (S) S.st = 'idle';
+    if (selectedStage > 7 && !isTrisolarisUnlocked()) selectedStage = 0;
+    applyTheme(selectedStage);
+    var cnt = getCodexCounts();
+    var triOpen = isTrisolarisUnlocked();
+    var triPct = Math.round((cnt.unlocked / cnt.total) * 100);
+
+    var solarPlanets = PLANETS.slice(0, 8);
+    var planetChips = solarPlanets.map(function (p, i) {
+      return '<button type="button" class="chip' + (selectedStage === i ? ' active' : '') + '" data-stage="' + i + '">' + p.name + '</button>';
+    }).join('');
+    var bossChips = solarPlanets.map(function (p, i) {
+      return '<button type="button" class="b-chip" data-boss="' + i + '" style="--bcol:' + p.boss.col + '"><b>' + p.boss.icon + ' ' + p.name + '</b><span>' + p.boss.name + '</span></button>';
+    }).join('');
+
+    var triHtml = triOpen
+      ? '<div class="tri-card unlocked">' +
+          '<div class="tri-head">' +
+            '<div class="tri-title">🌌 히든 행성 해금 완료: 삼체 (Trisolaris · 알파 센타우리)</div>' +
+            '<div class="tri-btns">' +
+              '<button type="button" class="tri-btn" id="btnTriStart">🌌 삼체 행성 출발</button>' +
+              '<button type="button" class="tri-btn boss" id="btnTriBoss">💧 물방울 보스 바로 도전</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      : '<div class="tri-card">' +
+          '<div class="tri-head">' +
+            '<div class="tri-title" style="color:#cbd5e1">🔒 히든 행성: 삼체 (태양계 도감 ' + cnt.unlocked + '/48 완성 시 해금)</div>' +
+            '<span style="font-size:10.5px;font-weight:800;color:#fde047">' + triPct + '%</span>' +
+          '</div>' +
+          '<div class="tri-bar-bg"><div class="tri-bar-fill" style="width:' + triPct + '%"></div></div>' +
+        '</div>';
+
+    byId('startOverlay').innerHTML =
+      '<div class="panel">' +
+        '<div class="badge">순수 과학 퀴즈 72문제 · 영구 수집 과학 도감 48종 + 히든 삼체</div>' +
+        '<h2>🚀 태양계 과학 러너</h2>' +
+        '<p>빛나는 <b>📖 도감 캡슐</b>을 모아 48가지 행성과학 사실을 완성하면 히든 행성 <b>「삼체」</b>가 열립니다!</p>' +
+        '<input id="nickInput" maxlength="8" placeholder="닉네임 입력" value="' + escHtml(playerNick) + '">' +
+        '<div style="font-size:11px;font-weight:800;color:#fef08a;margin-top:2px">🪐 행성 바로 출발</div>' +
+        '<div class="chip-row" id="stageChipRow">' + planetChips + '</div>' +
+        '<div style="font-size:11px;font-weight:800;color:#fde68a;margin-top:4px">⚔️ SF 보스 바로 도전 (격파 시 도감 보너스!)</div>' +
+        '<div class="boss-grid" id="bossChipGrid">' + bossChips + '</div>' +
+        triHtml +
+        '<div class="rk-box"><div class="rk-title">🏆 최고 점수 순위표</div>' + renderRankHtml(3) + '</div>' +
+        '<div class="btn-row">' +
+          '<button class="btn primary" id="btnStartMain" type="button">▶ 게임 시작</button>' +
+          '<button class="btn" id="btnOpenDex" type="button">📖 과학 도감 (' + cnt.unlocked + '/48)</button>' +
+          '<button class="btn" id="btnOpenRank" type="button">🏆 순위표</button>' +
+        '</div>' +
+      '</div>';
+
+    showOverlay('startOverlay');
+
+    var sRow = byId('stageChipRow');
+    sRow.querySelectorAll('.chip').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        unlockAudio();
+        selectedStage = Number(btn.getAttribute('data-stage')) || 0;
+        applyTheme(selectedStage);
+        sRow.querySelectorAll('.chip').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      });
+    });
+    byId('bossChipGrid').querySelectorAll('.b-chip').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        unlockAudio(); saveNick();
+        selectedStage = Number(btn.getAttribute('data-boss')) || 0;
+        startGame(selectedStage, true);
+      });
+    });
+    if (triOpen) {
+      byId('btnTriStart').addEventListener('click', function () { unlockAudio(); saveNick(); selectedStage = 8; startGame(8, false); });
+      byId('btnTriBoss').addEventListener('click', function () { unlockAudio(); saveNick(); selectedStage = 8; startGame(8, true); });
+    }
+    byId('btnStartMain').addEventListener('click', function () { unlockAudio(); saveNick(); startGame(selectedStage, false); });
+    byId('btnOpenDex').addEventListener('click', function () { openDex('home'); });
+    byId('btnOpenRank').addEventListener('click', showRankModal);
+  }
+
+  function saveNick() {
+    var inp = byId('nickInput');
+    playerNick = ((inp ? inp.value : playerNick) || '탐험가').trim();
+    writeStore('solar_runner_nick', playerNick);
+  }
+
+  function startGame(stageIdx, directBoss) {
+    quizKeyFn = null;
+    qDecks = PLANETS.map(function (_, i) { return shuffle(QUIZZES[i]); });
+    codexStore.runs += 1;
+    saveCodexStore();
+
+    var st = Math.max(0, Math.min(PLANETS.length - 1, stageIdx || 0));
+    var sp0 = getSpeed(st, directBoss ? STAGE_LEN : 0, 0);
+
+    S = {
+      st: 'run', stage: st, score: 0, stars: 0, combo: 0, bestCombo: 0, lives: 3,
+      bossesDefeated: 0, right: 0, asked: 0, dist: 0, totalDist: 0, pd: directBoss ? STAGE_LEN : 0,
+      spawnAt: 480, codexNextAt: 1350 + Math.random() * 500, runCodexFound: 0, lastBossDrop: null,
+      speed: sp0, speedMult: sp0 / 5.9, nextMile: 0, speedToast: 0,
+      fever: 0, feverBanner: 0, afterimages: [], t: 0, banner: 150,
+      shake: 0, shakeT: 0, hitFlash: 0, hitstop: 0, wallGlow: 0,
+      gatesDone: [directBoss, directBoss],
+      env: PLANETS[st].env.start, envTimer: 260, envDangerT: 0, envGrace: 0,
+      p: { y: GY - 54, prevBot: GY, vy: 0, on: 1, j: 0, inv: 0, run: 0, sx: 1, sy: 1, slideT: 0, flip: 0 },
+      ents: [], pops: [], rockets: [], ceremonyT: 0, cardShown: false, boss: null, prevSt: 'run'
+    };
+
+    particles = []; shockRings = []; meteors = [];
+    applyTheme(st);
+    showOverlay('');
+    if (directBoss) enterBoss();
+    else tone(520, 0.16, 'triangle', 0.055, 760);
+  }
+
+  function togglePause() {
+    if (!S) return;
+    if (S.st === 'run' || S.st === 'boss') {
+      S.prevSt = S.st; S.st = 'pause';
+      var cnt = getCodexCounts();
+      byId('pauseOverlay').innerHTML =
+        '<div class="panel" style="max-width:340px">' +
+          '<h2>⏸ 일시정지</h2>' +
+          '<p>' + PLANETS[S.stage].name + ' 탐사 중 · ' + Math.round(S.score).toLocaleString() + '점</p>' +
+          '<div class="btn-row" style="flex-direction:column;gap:8px;margin-top:10px">' +
+            '<button class="btn primary" id="btnResume" type="button">계속 달리기</button>' +
+            '<button class="btn" id="btnDexP" type="button">📖 과학 도감 (' + cnt.unlocked + '/48)</button>' +
+            '<button class="btn" id="btnRestartP" type="button">처음부터 다시</button>' +
+            '<button class="btn" id="btnHomeP" type="button">홈으로</button>' +
+          '</div>' +
+        '</div>';
+      showOverlay('pauseOverlay');
+      byId('btnResume').addEventListener('click', togglePause);
+      byId('btnDexP').addEventListener('click', function () { openDex('pause'); });
+      byId('btnRestartP').addEventListener('click', function () { startGame(selectedStage, false); });
+      byId('btnHomeP').addEventListener('click', showHome);
+    } else if (S.st === 'pause') {
+      S.st = S.prevSt || 'run';
+      showOverlay('');
+    }
+  }
+
+  function finishGame(isWin) {
+    quizKeyFn = null;
+    S.st = 'over';
+    var finalScore = Math.round(S.score) + (isWin ? S.lives * 100 : 0);
+    rankList.push({ n: playerNick || '탐험가', s: finalScore });
+    rankList.sort(function (a, b) { return b.s - a.s; });
+    rankList = rankList.slice(0, 10);
+    writeStore('solar_runner_rank', rankList);
+
+    var acc = S.asked > 0 ? Math.round((S.right / S.asked) * 100) + '%' : '-';
+    var cnt = getCodexCounts();
+    var targetId = isWin ? 'victoryOverlay' : 'gameOverOverlay';
+    byId(targetId).innerHTML =
+      '<div class="panel">' +
+        '<div class="badge">' + (isWin ? 'ALL 8 PLANETS CLEARED' : 'MISSION OVER') + '</div>' +
+        '<h2>' + (isWin ? '🎉 태양계 완주 성공!' : '💥 탐사 종료') + '</h2>' +
+        (isWin ? '<p style="color:#fde047;font-weight:700">남은 하트 보너스(+100×하트)가 반영되었어요!</p>' : '') +
+        '<div class="stat-grid">' +
+          '<div class="stat"><div class="l">총점</div><div class="v">' + finalScore.toLocaleString() + '</div></div>' +
+          '<div class="stat"><div class="l">도달 · 보스</div><div class="v">' + PLANETS[S.stage].name + ' · ' + S.bossesDefeated + '</div></div>' +
+          '<div class="stat"><div class="l">퀴즈 정답률</div><div class="v">' + S.right + '/' + S.asked + ' (' + acc + ')</div></div>' +
+          '<div class="stat"><div class="l">과학 도감</div><div class="v">' + cnt.unlocked + '/48 (+' + S.runCodexFound + ')</div></div>' +
+        '</div>' +
+        '<div class="rk-box"><div class="rk-title">🏆 순위표</div>' + renderRankHtml(5) + '</div>' +
+        '<div class="btn-row">' +
+          '<button class="btn primary" id="btnRetryEnd" type="button">다시 도전</button>' +
+          '<button class="btn" id="btnDexEnd" type="button">📖 과학 도감 (' + cnt.unlocked + '/48)</button>' +
+          '<button class="btn" id="btnHomeEnd" type="button">홈으로</button>' +
+        '</div>' +
+      '</div>';
+    showOverlay(targetId);
+    byId('btnRetryEnd').addEventListener('click', function () { startGame(selectedStage, false); });
+    byId('btnDexEnd').addEventListener('click', function () { openDex(isWin ? 'victory' : 'gameover'); });
+    byId('btnHomeEnd').addEventListener('click', showHome);
+  }
+
+  // =========================================================================
+  // 7. 조작 · 콤보 · 피버 · 환경 생존
+  // =========================================================================
+  function doJump() {
+    unlockAudio();
+    if (!S) return;
+    if (S.st === 'ceremony') { if (!S.cardShown) showCeremonyCard(); return; }
+    if (S.st !== 'run' && S.st !== 'boss') return;
+    var p = S.p, pl = PLANETS[S.stage];
+    p.slideT = 0;
+    if (p.on) {
+      p.vy = -Math.sqrt(2 * pl.v * 168); p.on = 0; p.j = 1; p.sx = 0.8; p.sy = 1.24; p.flip = 0;
+      tone(440, 0.12, 'triangle', 0.05, 590);
+      spawnParticles(PX + 18, GY, 8, pl.rim, false); addRing(PX + 18, GY, 30, pl.rim);
+    } else if (p.j < 2) {
+      p.vy = -Math.sqrt(2 * pl.v * 144); p.j = 2; p.sx = 0.78; p.sy = 1.26; p.flip = 1.0;
+      tone(660, 0.14, 'triangle', 0.055, 920);
+      spawnParticles(PX + 18, p.y + 52, 12, '#38bdf8', true); addRing(PX + 18, p.y + 46, 38, '#fde047');
+    }
+  }
+  function doSlide(hold) {
+    unlockAudio();
+    if (!S || (S.st !== 'run' && S.st !== 'boss')) return;
+    if (!S.p.on) S.p.vy = Math.max(S.p.vy, 11.5);
+    S.p.slideT = hold ? 26 : 34;
+    tone(270, 0.08, 'sine', 0.04, 170);
+  }
+  function addCombo(n) {
+    var prev = S.combo; S.combo += n;
+    if (S.combo > S.bestCombo) S.bestCombo = S.combo;
+    if (Math.floor(S.combo / 20) > Math.floor(prev / 20)) {
+      S.fever = 10.0; S.feverBanner = 110; playFeverSfx();
+      spawnParticles(PX + 20, S.p.y + 26, 28, '#fde047', true);
+      addRing(PX + 20, S.p.y + 26, 92, '#fde047');
+      addPop(PX + 36, S.p.y - 24, '🔥 FEVER ×2! (10초)', '#fde047');
+    }
+    return Math.min(5, 1 + Math.floor(S.combo / 5));
+  }
+  function damagePlayer(cx, cy, msg) {
+    S.combo = 0; S.fever = 0; S.lives--; S.p.inv = 95; S.shake = 12; S.shakeT = 0; S.hitFlash = 22;
+    spawnParticles(cx, cy, 22, '#fb7185', true); addRing(cx, cy, 56, '#ef4444');
+    if (msg) addPop(cx + 10, cy - 28, msg, '#fca5a5');
+    tone(140, 0.28, 'triangle', 0.07, 70);
+    if (S.lives <= 0) finishGame(false);
+  }
+  function stabilizeEnv(amount) {
+    var ev = PLANETS[S.stage].env;
+    S.env = ev.dir > 0 ? Math.max(0, S.env - amount) : Math.min(100, S.env + amount);
+    S.envDangerT = 0;
+  }
+  function isEnvDanger() {
+    var ev = PLANETS[S.stage].env;
+    return ev.dir > 0 ? S.env >= 80 : S.env <= 20;
+  }
+
+  // =========================================================================
+  // 8. 순수 과학 퀴즈 게이트
+  // =========================================================================
+  function openQuiz() {
+    S.st = 'quiz'; S.asked++;
+    var pl = PLANETS[S.stage], q = nextQuiz(S.stage), order = shuffle([0, 1, 2, 3]), answered = false;
+    byId('quizOverlay').innerHTML =
+      '<div class="panel">' +
+        '<div class="badge cyan">❓ 순수 과학 퀴즈 · ' + pl.name + '</div>' +
+        '<h2>🪐 ' + pl.name + ' 천문·과학 퀴즈 게이트</h2>' +
+        '<p style="font-size:clamp(13.5px,2.2vw,16px);color:#fff;font-weight:800;margin:6px 0 8px">' + escHtml(q.q) + '</p>' +
+        '<div class="opts-grid" id="quizOpts"></div>' +
+        '<div id="quizResult"></div>' +
+      '</div>';
+    var box = byId('quizOpts'), btns = [];
+    function resumeFromQuiz() {
+      quizKeyFn = null; showOverlay('');
+      if (S.lives <= 0) { finishGame(false); return; }
+      S.p.inv = 90;
+      S.ents = S.ents.filter(function (e) { return e.t === 's' || e.t === 'env' || e.t === 'codex' || e.x > PX + 260 || e.x < PX - 40; });
+      S.st = 'run'; syncControlsUI();
+    }
+    order.forEach(function (origIdx, dispIdx) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn opt';
+      b.innerHTML = '<span class="kcap">' + (dispIdx + 1) + '</span><span>' + escHtml(q.opts[origIdx]) + '</span>';
+      b.addEventListener('click', function () {
+        if (answered) return; answered = true;
+        btns.forEach(function (x) { x.disabled = true; });
+        var html = '';
+        if (origIdx === q.ans) {
+          b.classList.add('ok'); addCombo(5);
+          var pts = 1000 * feverMult(); S.score += pts; S.right++; stabilizeEnv(30);
+          tone(660, 0.1, 'triangle', 0.06); tone(880, 0.2, 'triangle', 0.06, null, 0.08);
+          var heal = '';
+          if (S.right % 3 === 0 && S.lives < 5) { S.lives++; heal = '<br><span style="color:#86efac;font-weight:800">💚 정답 3회 누적! 하트 +1 회복</span>'; }
+          html = '<p style="color:#86efac;font-weight:800;margin:8px 0 4px">✅ 정답! +' + pts + '점 · 콤보 +5' + heal + '</p>';
+        } else {
+          b.classList.add('no'); S.lives--; S.combo = 0; S.fever = 0; tone(170, 0.3, 'triangle', 0.06);
+          btns.forEach(function (x, i2) { if (order[i2] === q.ans) x.classList.add('ok'); });
+          html = '<p style="color:#fda4af;font-weight:800;margin:8px 0 4px">❌ 오답! 정답은 <b>' + escHtml(q.opts[q.ans]) + '</b></p>';
+        }
+        html += '<div class="card"><b>💡 과학 해설</b><br>' + escHtml(q.exp) + '</div>' +
+                '<div class="btn-row"><button class="btn primary" id="btnQuizNext" type="button">계속 달리기</button></div>';
+        byId('quizResult').innerHTML = html;
+        byId('btnQuizNext').addEventListener('click', resumeFromQuiz);
+      });
+      btns.push(b); box.appendChild(b);
+    });
+    quizKeyFn = function (e) {
+      if (!answered) {
+        if (e.code === 'Digit1' && btns[0]) btns[0].click();
+        else if (e.code === 'Digit2' && btns[1]) btns[1].click();
+        else if (e.code === 'Digit3' && btns[2]) btns[2].click();
+        else if (e.code === 'Digit4' && btns[3]) btns[3].click();
+      } else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); resumeFromQuiz(); }
+    };
+    showOverlay('quizOverlay');
+  }
+
+  // =========================================================================
+  // 9. 장애물 · 몹 · 도감 캡슐 · 보스전 · 세레모니
+  // =========================================================================
+  function spawnEntity() {
+    var st = S.stage, pl = PLANETS[st], x = W + 80, r = Math.random();
+    var gapScale = S.speed / 5.9, fev = S.fever > 0;
+    if (r < 0.28) {
+      S.ents.push({ t: 'o', k: st, x: x, w: pl.ohW, bottom: GY - 32 });
+      var cnt = fev ? 6 : 4;
+      for (var i = 0; i < cnt; i++) S.ents.push({ t: 's', x: x + 10 + i * ((pl.ohW - 20) / (cnt - 1)), y: GY - 16, a: i, rb: fev });
+      S.spawnAt = S.dist + (420 + Math.random() * 190) * gapScale; return;
+    }
+    if (r < 0.56) {
+      var isFly = (st === 1 || st === 4 || st === 7 || st === 8), isHop = (st === 3);
+      S.ents.push({ t: 'm', k: st, x: x, w: 42, h: 38, a: Math.random() * 6, ty: isFly ? 'f' : (isHop ? 'h' : 'g'), top: isFly ? GY - 128 : GY - 38 });
+      if (fev) for (var j = 0; j < 4; j++) S.ents.push({ t: 's', x: x - 30 + j * 28, y: GY - 90, a: j, rb: true });
+      S.spawnAt = S.dist + (390 + Math.random() * 190) * gapScale; return;
+    }
+    if (r < 0.76) {
+      S.ents.push({ t: 'f', k: st, x: x, y: GY - 114, r: 17, rot: 0 });
+      if (fev) for (var j2 = 0; j2 < 5; j2++) S.ents.push({ t: 's', x: x - 44 + j2 * 26, y: GY - 22, a: j2, rb: true });
+      S.spawnAt = S.dist + (400 + Math.random() * 185) * gapScale; return;
+    }
+    var h = 38 + Math.random() * 20, w = 36 + Math.random() * 16;
+    S.ents.push({ t: 'r', k: st, x: x, w: w, h: h });
+    var ac = fev ? 7 : 5;
+    for (var j3 = 0; j3 < ac; j3++) {
+      var u = (j3 + 1) / (ac + 1);
+      S.ents.push({ t: 's', x: x + w / 2 + (u - 0.5) * 200, y: GY - 28 - 440 * u * (1 - u), a: j3, rb: fev });
+    }
+    S.spawnAt = S.dist + (410 + Math.random() * 190) * gapScale;
+  }
+
+  function spawnCodexCapsule() {
+    var item = pickCodexItemForPlanet(S.stage, false);
+    var lanes = [GY - 36, GY - 118, GY - 76];
+    var y = lanes[Math.floor(Math.random() * lanes.length)];
+    S.ents.push({ t: 'codex', x: W + 90, y: y, item: item, ph: Math.random() * 6.28 });
+    S.codexNextAt = S.pd + 1550 + Math.random() * 650;
+  }
+
+  function enterBoss() {
+    var bInfo = PLANETS[S.stage].boss;
+    S.st = 'boss'; S.ents = [];
+    var hy = S.stage === 4 ? GY - 142 : GY - 96;
+    S.boss = {
+      x: W + 140, y: hy, prevX: W + 140, vx: 0, homeX: 755, homeY: hy,
+      hp: bInfo.hp, mx: bInfo.hp, t: 0, phase: 'enter', pt: 0,
+      atkCount: 0, atkLimit: 2 + Math.floor(Math.random() * 3), at: 42,
+      bag: [], lastAtk: null, teleT: 0, pending: null, low: true,
+      hit: 0, squash: 0, stompCd: 0, safeT: 0, dashStomps: 0, dead: 0,
+      shots: [], beams: [], spikes: [], puddles: [], rains: [], whips: []
+    };
+    S.banner = 140; S.p.inv = 45; syncControlsUI();
+    tone(200, 0.36, 'triangle', 0.065, 130);
+  }
+  function hasHazards(B) {
+    return B.shots.length > 0 || B.beams.length > 0 || B.spikes.length > 0 || B.puddles.length > 0 || B.rains.length > 0 || B.whips.length > 0;
+  }
+  function pickAttack(B) {
+    if (!B.bag.length) {
+      B.bag = shuffle(PLANETS[S.stage].attacks);
+      if (B.lastAtk && B.bag.length > 1 && B.bag[B.bag.length - 1].id === B.lastAtk) {
+        var tmp = B.bag[0]; B.bag[0] = B.bag[B.bag.length - 1]; B.bag[B.bag.length - 1] = tmp;
+      }
+    }
+    var atk = B.bag.pop(); B.lastAtk = atk.id; return atk;
+  }
+  function fireBossAttack(B, id) {
+    var col = PLANETS[S.stage].boss.col, lowY = B.low ? GY - 26 : GY - 106;
+    if (id === 'ring') { [GY - 26, GY - 98].forEach(function (yy, i) { B.shots.push({ kind: 'wave', x: B.x - 42 - i * 26, y: yy, y0: yy, vx: -6.2 - i * 0.4, ph: i * 1.4, r: 16, col: col }); }); tone(460, 0.16, 'sine', 0.05, 680); }
+    else if (id === 'bounce') { B.shots.push({ kind: 'bounce', x: B.x - 44, y: GY - 64, vx: -6.4, vy: -4.2, r: 18, col: col }); tone(200, 0.14, 'triangle', 0.05, 120); }
+    else if (id === 'shard') { B.shots.push({ kind: 'straight', x: B.x - 46, y: lowY, vx: -11.4, r: 15, col: col }); tone(780, 0.12, 'triangle', 0.05, 420); }
+    else if (id === 'beam') { B.beams.push({ y: lowY, h: 22, w: 26, d: 24, col: col }); tone(600, 0.16, 'sine', 0.045, 860); }
+    else if (id === 'puddle') { B.shots.push({ kind: 'puddle', x: B.x - 44, y: GY - 96, y0: GY - 96, vx: -5.4, ph: 0, r: 16, col: '#bef264' }); tone(320, 0.14, 'sine', 0.05, 220); }
+    else if (id === 'lure') { B.shots.push({ kind: 'lure', x: B.x - 50, y: B.y - 20, vx: -6.0, vy: 0, r: 16, locked: false, col: col }); tone(420, 0.16, 'sine', 0.05, 620); }
+    else if (id === 'wave') { B.shots.push({ kind: 'straight', x: B.x - 46, y: GY - 24, vx: -8.2, r: 18, col: col }); tone(240, 0.16, 'triangle', 0.055, 140); }
+    else if (id === 'rain') { [250, 440, 620].forEach(function (tx, i) { B.rains.push({ x: tx, y: -20, tx: tx, vy: 3.8 + i * 0.3, delay: i * 11, col: col }); }); tone(540, 0.16, 'sine', 0.045, 280); }
+    else if (id === 'spikes') { for (var i = 0; i < 4; i++) B.spikes.push({ x: B.x - 105 - i * 150, delay: i * 16, warn: 28, up: 32, h: 0, maxH: 54, w: 42, col: col }); tone(420, 0.18, 'sine', 0.05, 660); }
+    else if (id === 'whip') { B.whips.push({ y: lowY, h: 20, x: B.x - 40, w: 300, vx: -15.5, life: 68 }); tone(300, 0.2, 'triangle', 0.055, 160); }
+    else if (id === 'static') { B.shots.push({ kind: 'straight', x: B.x - 52, y: lowY, vx: -10.8, r: 16, col: '#fde047' }); B.shots.push({ kind: 'straight', x: B.x - 102, y: lowY, vx: -10.8, r: 14, col: '#c4b5fd' }); tone(980, 0.12, 'sine', 0.045, 420); }
+    else if (id === 'boomerang') { B.shots.push({ kind: 'boomerang', x: B.x - 42, y: GY - 24, vx: -7.6, r: 17, state: 'out', rot: 0, col: col }); tone(620, 0.14, 'triangle', 0.05, 420); }
+  }
+
+  function enterCeremony() {
+    S.st = 'ceremony'; S.ceremonyT = 0; S.cardShown = false; S.rockets = []; S.bossesDefeated++;
+    if (clearedList.indexOf(S.stage) === -1) { clearedList.push(S.stage); writeStore('solar_runner_cleared', clearedList); }
+    var bonusItem = pickCodexItemForPlanet(S.stage, true);
+    S.lastBossDrop = awardCodexItem(bonusItem, false);
+    S.runCodexFound += 1;
+    playVictorySfx(); syncControlsUI();
+  }
+  function showCeremonyCard() {
+    S.cardShown = true;
+    var pl = PLANETS[S.stage];
+    var canWarpTri = (S.stage === 7 && isTrisolarisUnlocked());
+    var isLast = (S.stage >= 8) || (S.stage === 7 && !canWarpTri);
+    var nextLabel = canWarpTri ? '🌌 삼체 행성으로 워프 →' : (isLast ? '결과 보기' : PLANETS[S.stage + 1].name + '으로 →');
+    var drop = S.lastBossDrop;
+    var dropText = drop
+      ? '<div style="margin-top:4px;font-size:11.5px;color:#7dd3fc;font-weight:800">🎁 보스 도감 보상: ' + drop.item.icon + ' ' + escHtml(drop.item.name) + ' (' + (drop.isNew ? 'NEW!' : '×' + drop.count) + ')</div>'
+      : '';
+    byId('ceremonyCard').innerHTML =
+      '<div class="panel compact">' +
+        '<div>' +
+          '<div class="badge">' + pl.boss.icon + ' ' + pl.boss.name + ' 격파</div>' +
+          '<h2 style="font-size:18px;margin-bottom:2px">🎉 ' + pl.name + ' 정복 완료!</h2>' +
+          '<p style="margin:0;color:#dbe4ff;font-size:12px">' + pl.fact + '</p>' +
+          dropText +
+        '</div>' +
+        '<button class="btn primary" id="btnNextStage" type="button" style="flex-shrink:0">' + nextLabel + '</button>' +
+      '</div>';
+    showOverlay('ceremonyCard');
+    byId('btnNextStage').addEventListener('click', nextStageAfterCeremony);
+  }
+  function nextStageAfterCeremony() {
+    showOverlay('');
+    if (S.stage >= 8 || (S.stage === 7 && !isTrisolarisUnlocked())) { finishGame(true); return; }
+    S.stage++; S.pd = 0; S.ents = []; S.rockets = []; S.gatesDone = [false, false];
+    S.codexNextAt = 1350 + Math.random() * 500;
+    S.env = PLANETS[S.stage].env.start; S.envTimer = 260; S.envDangerT = 0; S.envGrace = 0;
+    S.p.inv = 85; S.banner = 150; S.st = 'run'; S.spawnAt = S.dist + 500;
+    applyTheme(S.stage); syncControlsUI();
+  }
+
+  // =========================================================================
+  // 10. 업데이트 & 보스전 물리
+  // =========================================================================
+  function update(k, dt) {
+    idleTime += k;
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      s.x -= s.spd * k * (S && S.st === 'run' ? S.speedMult * 2 : 1.4);
+      if (s.x < -8) { s.x = W + 8; s.y = Math.random() * (GY - 40); }
+    }
+    if (!S || S.st === 'idle' || S.st === 'pause' || S.st === 'over' || S.st === 'quiz') return;
+    if (S.hitstop > 0) { S.hitstop -= k; return; }
+
+    S.t += k;
+    if (S.hitFlash > 0) S.hitFlash = Math.max(0, S.hitFlash - k);
+    if (S.wallGlow > 0) S.wallGlow = Math.max(0, S.wallGlow - k);
+    if (S.speedToast > 0) S.speedToast = Math.max(0, S.speedToast - k);
+    if (S.feverBanner > 0) S.feverBanner = Math.max(0, S.feverBanner - k);
+    if (S.shake > 0) { S.shake = Math.max(0, S.shake - 0.85 * k); S.shakeT += k; }
+    if (S.banner > 0) S.banner -= k;
+
+    if ((S.st === 'run' || S.st === 'boss') && S.fever > 0) {
+      S.fever = Math.max(0, S.fever - dt);
+      if (Math.floor(S.t) % 2 === 0) S.afterimages.push({ y: S.p.y, slide: isSliding(S.p), l: 14, ml: 14, hue: (S.t * 14) % 360 });
+    }
+    S.afterimages.forEach(function (a) { a.l -= k; });
+    S.afterimages = S.afterimages.filter(function (a) { return a.l > 0; });
+
+    if (Math.random() < 0.005 * k && meteors.length < 2) meteors.push({ x: 260 + Math.random() * 640, y: 18 + Math.random() * 100, vx: -9, vy: 2.8, l: 24, ml: 24 });
+    meteors.forEach(function (m) { m.x += m.vx * k; m.y += m.vy * k; m.l -= k; });
+    meteors = meteors.filter(function (m) { return m.l > 0; });
+
+    particles.forEach(function (p) { p.x += p.vx * k; p.y += p.vy * k; p.vy += p.g * k; p.l -= k; });
+    particles = particles.filter(function (p) { return p.l > 0; });
+    shockRings.forEach(function (r) { r.l -= k; r.r = lerp(r.mr, 6, Math.max(0, r.l / r.ml)); });
+    shockRings = shockRings.filter(function (r) { return r.l > 0; });
+    S.pops.forEach(function (p) { p.y -= 0.85 * k; p.l -= k; });
+    S.pops = S.pops.filter(function (p) { return p.l > 0; });
+
+    S.p.sx += (1 - S.p.sx) * Math.min(1, 0.18 * k);
+    S.p.sy += (1 - S.p.sy) * Math.min(1, 0.18 * k);
+    if (S.p.slideT > 0) S.p.slideT = Math.max(0, S.p.slideT - k);
+    if (S.p.flip > 0) S.p.flip = Math.max(0, S.p.flip - 0.055 * k);
+
+    if (S.st === 'ceremony') {
+      S.ceremonyT += dt;
+      S.p.y = GY - 54 - Math.abs(Math.sin(S.t * 0.15)) * 22;
+      if (Math.random() < 0.06 * k) {
+        var fx = 160 + Math.random() * 640, fy = 70 + Math.random() * 140;
+        var fc = ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#fb923c'][Math.floor(Math.random() * 5)];
+        spawnParticles(fx, fy, 16, fc, true); addRing(fx, fy, 46, fc);
+      }
+      if (S.stage === 3) {
+        if (Math.floor(S.ceremonyT * 60) % 62 === 5) S.rockets.push({ x: 580 + Math.random() * 220, y: GY - 10, vy: -3.2 - Math.random() * 1.6 });
+        S.rockets.forEach(function (rk) { rk.vy -= 0.14 * k; rk.y += rk.vy * k; });
+        S.rockets = S.rockets.filter(function (rk) { return rk.y > -90; });
+      }
+      if (!S.cardShown && S.ceremonyT >= 3.8) showCeremonyCard();
+      return;
+    }
+
+    if (S.st === 'boss') { updateBoss(k); return; }
+
+    var pl = PLANETS[S.stage], p = S.p;
+    var baseSp = getSpeed(S.stage, S.pd, S.totalDist), sp = baseSp * (S.fever > 0 ? 1.16 : 1);
+    S.speed = sp; S.speedMult = sp / 5.9;
+    if (S.nextMile < SPEED_MILESTONES.length && S.speedMult >= SPEED_MILESTONES[S.nextMile]) {
+      S.nextMile++; S.speedToast = 90;
+      tone(587.33, 0.1, 'sine', 0.05); tone(880, 0.14, 'triangle', 0.055, null, 0.07);
+    }
+
+    S.dist += sp * k; S.totalDist += sp * k; S.pd += sp * k;
+    S.score += sp * k * 0.02 * feverMult();
+
+    for (var gi = 0; gi < QUIZ_GATES.length; gi++) {
+      if (!S.gatesDone[gi] && S.pd >= QUIZ_GATES[gi]) {
+        S.gatesDone[gi] = true; tone(660, 0.12, 'sine', 0.055, 980); openQuiz(); return;
+      }
+    }
+
+    var ev = pl.env;
+    if (S.envGrace > 0) S.envGrace = Math.max(0, S.envGrace - k);
+    else {
+      S.env = Math.max(0, Math.min(100, S.env + ev.dir * ev.rate * dt));
+      if (ev.dir > 0 ? S.env >= ev.danger : S.env <= ev.danger) {
+        S.envDangerT += dt;
+        if (S.envDangerT >= 2.2) {
+          damagePlayer(PX + 18, p.y + 26, ev.icon + ' ' + ev.name + ' 한계!');
+          stabilizeEnv(42); S.envGrace = 100; if (S.st !== 'run') return;
+        }
+      } else S.envDangerT = 0;
+    }
+    S.envTimer -= k;
+    if (S.envTimer <= 0) {
+      S.envTimer = 280 + Math.random() * 110;
+      S.ents.push({ t: 'env', x: W + 60, y: Math.random() < 0.5 ? GY - 34 : GY - 114, ph: Math.random() * 6 });
+    }
+    if (S.pd >= S.codexNextAt && S.pd < STAGE_LEN - 600) spawnCodexCapsule();
+    if (S.dist >= S.spawnAt) spawnEntity();
+
+    p.prevBot = p.y + 54; p.vy += pl.v * k; p.y += p.vy * k; p.run += k * 0.34;
+    if (p.y >= GY - 54) {
+      if (!p.on) { p.sx = 1.22; p.sy = 0.8; spawnParticles(PX + 18, GY, 6, pl.rim, false); }
+      p.y = GY - 54; p.vy = 0; p.on = 1; p.j = 0; p.flip = 0;
+    }
+    if (isSliding(p) && Math.random() < 0.4 * k) spawnParticles(PX + 2, GY - 2, 1, '#38bdf8', false);
+    if (p.inv > 0) p.inv -= k;
+
+    var sliding = isSliding(p), pTop = sliding ? GY - 26 : p.y + 6;
+    var cx = PX + 18, cy = sliding ? GY - 14 : p.y + 28;
+
+    S.ents.forEach(function (e) {
+      e.x -= (e.t === 'f' ? sp * 1.32 : sp + (e.t === 'm' ? 0.6 : 0)) * k;
+      if (e.t === 'f') e.rot += k * 0.1;
+      if (e.t === 'codex' && !e.d) {
+        e.ph += k * 0.09;
+        if (Math.abs(e.x - cx) < 38 && Math.abs(e.y - cy) < 42) {
+          e.d = 1;
+          var res = awardCodexItem(e.item, false);
+          S.runCodexFound += 1;
+          var bonus = (res.isNew ? 500 : 350) * feverMult();
+          S.score += bonus;
+          addCombo(1);
+          var rc = rarityColor(e.item.rarity);
+          spawnParticles(e.x, e.y, 24, rc, true);
+          addRing(e.x, e.y, 68, rc);
+          addPop(e.x, e.y - 22, (res.isNew ? '✨ NEW 도감! +' : '📖 도감 ×' + res.count + ' +') + bonus, rc);
+        }
+      } else if (e.t === 'm' && !e.d) {
+        e.a += k * 0.18;
+        if (e.ty === 'f') e.top = GY - 120 + Math.sin(e.a) * 22;
+        else if (e.ty === 'h') e.top = GY - e.h - Math.abs(Math.sin(e.a * 0.65)) * 44;
+        if (e.x - 4 < PX + 30 && e.x + e.w + 4 > PX + 4 && (p.y + 52) > e.top && pTop < e.top + e.h) {
+          if (!p.on && p.vy > -1 && p.prevBot <= e.top + 34) {
+            e.d = 1; p.vy = -Math.sqrt(2 * pl.v * 120); p.on = 0; p.j = 1; p.sx = 0.84; p.sy = 1.22;
+            var mm = addCombo(1), pts = 30 * mm * feverMult(); S.score += pts;
+            addPop(e.x + e.w / 2, e.top, '+' + pts, pl.boss.col);
+            spawnParticles(e.x + e.w / 2, e.top + e.h / 2, 14, pl.boss.col, true); tone(540, 0.09, 'triangle', 0.055);
+          } else if (p.inv <= 0) { e.d = 1; damagePlayer(cx, cy); }
+        }
+      } else if (e.t === 's' && !e.d) {
+        if (Math.abs(e.x - cx) < 28 && Math.abs(e.y - cy) < (sliding ? 24 : 34)) {
+          e.d = 1; S.stars++; var m = addCombo(1), spPts = 10 * m * feverMult(); S.score += spPts;
+          addPop(e.x, e.y, '+' + spPts, S.fever > 0 ? '#fde047' : '#ffe07d');
+          spawnParticles(e.x, e.y, 8, '#fde047', true); tone(880 + Math.min(S.combo, 12) * 40, 0.08, 'sine', 0.045);
+          if (S.stars % 25 === 0 && S.lives < 5) S.lives++;
+        }
+      } else if (e.t === 'env' && !e.d) {
+        e.ph += k * 0.1;
+        if (Math.abs(e.x - cx) < 36 && Math.abs(e.y - cy) < 38) {
+          e.d = 1; stabilizeEnv(42); var ep = 40 * feverMult(); S.score += ep;
+          addPop(e.x, e.y - 16, ev.itemIcon + ' ' + ev.item + '! +' + ep, ev.col);
+          spawnParticles(e.x, e.y, 16, ev.col, true); tone(760, 0.12, 'sine', 0.055, 1060);
+        }
+      } else if ((e.t === 'r' || e.t === 'f' || e.t === 'o') && !e.d) {
+        var hit = e.t === 'r' ? (e.x - 4 < PX + 28 && e.x + e.w + 4 > PX + 4 && (p.y + 50) > GY - e.h + 8)
+                : e.t === 'f' ? (Math.hypot(e.x - cx, e.y - cy) < e.r + 14)
+                : (e.x + 6 < PX + 28 && e.x + e.w - 6 > PX + 4 && pTop < e.bottom);
+        if (hit && p.inv <= 0) { e.d = 1; damagePlayer(cx, cy); }
+      }
+    });
+    S.ents = S.ents.filter(function (e) { return e.x > -120 && !(e.d && e.t !== 'r' && e.t !== 'o'); });
+    if (S.pd >= STAGE_LEN && S.st === 'run') enterBoss();
+  }
+
+  function updateBoss(k) {
+    var pl = PLANETS[S.stage], bInfo = pl.boss, p = S.p, B = S.boss;
+    S.dist += 4.5 * k; p.prevBot = p.y + 54; p.vy += pl.v * k; p.y += p.vy * k; p.run += k * 0.34;
+    if (p.y >= GY - 54) {
+      if (!p.on) { p.sx = 1.2; p.sy = 0.82; spawnParticles(PX + 18, GY, 5, pl.rim, false); }
+      p.y = GY - 54; p.vy = 0; p.on = 1; p.j = 0; p.flip = 0;
+    }
+    if (p.inv > 0) p.inv -= k;
+    B.prevX = B.x; B.t += k;
+    if (B.hit > 0) B.hit -= k;
+    if (B.squash > 0) B.squash = Math.max(0, B.squash - 0.065 * k);
+    if (B.safeT > 0) B.safeT -= k;
+    if (B.stompCd > 0) B.stompCd -= k;
+    var sliding = isSliding(p), cx = PX + 18, cy = sliding ? GY - 14 : p.y + 28, pTop = sliding ? GY - 26 : p.y + 4;
+
+    if (B.hp > 0) {
+      B.pt += k;
+      if (B.phase === 'enter') {
+        B.x += (B.homeX - B.x) * 0.06 * k; B.y = B.homeY + Math.sin(B.t * 0.05) * 16;
+        if (B.x < B.homeX + 22) { B.phase = 'patrol'; B.pt = 0; B.atkCount = 0; B.at = 40; }
+      } else if (B.phase === 'patrol') {
+        B.x += ((B.homeX - 8 + Math.sin(B.t * 0.04) * 44) - B.x) * 0.08 * k;
+        B.y += ((B.homeY + Math.sin(B.t * 0.055) * 20) - B.y) * 0.08 * k;
+        if (S.stage === 4 && Math.random() < 0.08 * k) spawnParticles(B.x, B.y - 84, 1, 'rgba(242,223,201,0.6)', false);
+        if (B.teleT > 0) {
+          B.teleT -= k;
+          if (B.teleT <= 0 && B.pending) {
+            fireBossAttack(B, B.pending.id); B.pending = null; B.atkCount++;
+            B.at = (72 - S.stage * 2) * (0.86 + Math.random() * 0.28);
+            if (B.atkCount >= B.atkLimit) { B.phase = 'waitClear'; B.pt = 0; }
+          }
+        } else {
+          B.at -= k;
+          if (B.at <= 0 && !hasHazards(B)) { B.pending = pickAttack(B); B.low = Math.random() < 0.5; B.teleT = 33; tone(460, 0.09, 'sine', 0.04, 620); }
+        }
+      } else if (B.phase === 'waitClear') {
+        B.x += (B.homeX - B.x) * 0.06 * k; B.y += ((GY - (S.stage === 4 ? 114 : 88)) - B.y) * 0.06 * k;
+        if (!hasHazards(B) && B.pt > 18) { B.phase = 'telegraph'; B.pt = 0; B.dashStomps = 0; tone(360, 0.14, 'triangle', 0.05, 520); }
+      } else if (B.phase === 'telegraph') {
+        B.x += (820 - B.x) * 0.1 * k; B.y += ((GY - (S.stage === 4 ? 92 : 64)) - B.y) * 0.12 * k;
+        if (B.pt >= 42) { B.phase = 'rush_left'; B.pt = 0; tone(180, 0.2, 'triangle', 0.055, 115); }
+      } else if (B.phase === 'rush_left') {
+        B.x -= (8.0 + S.stage * 0.18) * k; B.y = (GY - (S.stage === 4 ? 92 : 64)) + Math.sin(B.t * 0.14) * 5;
+        if (B.x <= WALL_X) {
+          B.x = WALL_X; B.phase = 'bounce'; B.pt = 0; B.stompCd = 0; B.squash = 1.25;
+          S.wallGlow = 40; S.shake = 11; S.shakeT = 0;
+          addRing(24, B.y, 88, '#38bdf8'); spawnParticles(28, B.y, 22, '#fde047', true);
+          addPop(B.x + 115, B.y - 64, '벽 반동! 한 번 더 밟아라!', '#7dd3fc');
+          tone(160, 0.18, 'triangle', 0.075, 420);
+        }
+      } else if (B.phase === 'bounce') { if (B.pt >= 16) { B.phase = 'rebound'; B.pt = 0; } }
+      else if (B.phase === 'rebound') {
+        B.x += (7.2 + S.stage * 0.15) * k; B.y = (GY - (S.stage === 4 ? 92 : 64)) + Math.sin(B.t * 0.12) * 5;
+        if (B.x >= B.homeX) { B.x = B.homeX; B.phase = 'patrol'; B.pt = 0; B.atkCount = 0; B.atkLimit = 2 + Math.floor(Math.random() * 3); B.at = 48; }
+      }
+
+      B.vx = (B.x - B.prevX) / Math.max(0.1, k);
+      var overlap = (PX + 32) > (B.x - bInfo.hw) && (PX + 4) < (B.x + bInfo.hw) && (p.y + 54) > (B.y - bInfo.hh) && pTop < (B.y + bInfo.hh);
+      if (overlap) {
+        if (((!p.on && p.vy > -2) || (!p.on && p.y + 52 < GY - 4)) && B.stompCd <= 0) {
+          B.hp--; B.hit = 14; B.squash = 1.24; B.stompCd = 16; B.dashStomps++; B.safeT = 24;
+          var dbl = B.dashStomps >= 2;
+          p.vy = -Math.sqrt(2 * pl.v * (dbl ? 176 : 162)); p.on = 0; p.j = 1; p.sx = 0.78; p.sy = 1.26;
+          var cm = addCombo(1), bPts = (dbl ? 150 : 100) * cm * feverMult();
+          S.score += bPts; S.shake = dbl ? 14 : 9; S.shakeT = 0; S.hitstop = 3.2;
+          spawnParticles(B.x, B.y - 24, dbl ? 32 : 22, dbl ? '#38bdf8' : bInfo.col, true);
+          addRing(B.x, B.y - 16, dbl ? 88 : 64, dbl ? '#38bdf8' : '#fde047');
+          addPop(B.x, B.y - 66, dbl ? '🔥 DOUBLE STOMP! +' + bPts : '👟 밟기! +' + bPts, dbl ? '#38bdf8' : '#fde047');
+          tone(dbl ? 680 : 540, 0.14, 'triangle', 0.065, dbl ? 1040 : 820);
+        } else if (p.on && p.inv <= 0 && B.safeT <= 0) {
+          damagePlayer(cx, cy, '💥 보스 충돌! -❤️');
+        }
+      }
+    }
+
+    B.whips.forEach(function (w) { w.x += w.vx * k; w.life -= k; if (p.inv <= 0 && B.hp > 0 && w.x < PX + 28 && w.x + w.w > PX + 6 && p.y + 50 > w.y - w.h / 2 && pTop < w.y + w.h / 2) damagePlayer(cx, cy); });
+    B.whips = B.whips.filter(function (w) { return w.life > 0 && w.x + w.w > -40; });
+    B.rains.forEach(function (rn) { if (rn.delay > 0) { rn.delay -= k; return; } rn.y += rn.vy * k; rn.vy = Math.min(6.0, rn.vy + 0.08 * k); if (rn.y >= GY - 12) { spawnParticles(rn.x, GY - 8, 10, rn.col, true); rn.done = true; } else if (p.inv <= 0 && B.hp > 0 && Math.hypot(rn.x - cx, rn.y - cy) < 22) { rn.done = true; damagePlayer(cx, cy); } });
+    B.rains = B.rains.filter(function (rn) { return !rn.done; });
+    B.beams.forEach(function (b) { if (b.w > 0) b.w -= k; else { b.d -= k; if (p.inv <= 0 && B.hp > 0 && p.y + 50 > b.y - b.h / 2 && pTop < b.y + b.h / 2) damagePlayer(cx, cy); } });
+    B.beams = B.beams.filter(function (b) { return b.d > 0; });
+    B.spikes.forEach(function (sk) { if (sk.delay > 0) { sk.delay -= k; return; } if (sk.warn > 0) { sk.warn -= k; return; } if (sk.up > 0) { sk.up -= k; sk.h = Math.min(sk.maxH, sk.h + 9 * k); if (p.inv <= 0 && B.hp > 0 && Math.abs(sk.x - cx) < sk.w * 0.45 && p.y + 50 > GY - sk.h + 6) damagePlayer(cx, cy); } else sk.h = Math.max(0, sk.h - 7 * k); });
+    B.spikes = B.spikes.filter(function (sk) { return sk.delay > 0 || sk.warn > 0 || sk.up > 0 || sk.h > 0; });
+    B.puddles.forEach(function (pd) { pd.life -= k; pd.x -= 4.4 * k; if (p.inv <= 0 && B.hp > 0 && Math.abs(pd.x - cx) < pd.w * 0.45 && p.y + 52 > GY - 10) damagePlayer(cx, cy); });
+    B.puddles = B.puddles.filter(function (pd) { return pd.life > 0 && pd.x > -80; });
+    B.shots.forEach(function (q) {
+      if (q.kind === 'straight') q.x += q.vx * k;
+      else if (q.kind === 'wave') { q.x += q.vx * k; q.ph += 0.08 * k; q.y = q.y0 + Math.sin(q.ph) * 26; }
+      else if (q.kind === 'bounce') { q.vy += 0.38 * k; q.x += q.vx * k; q.y += q.vy * k; if (q.y + q.r >= GY) { q.y = GY - q.r; q.vy = -9.6; } }
+      else if (q.kind === 'puddle') { q.x += q.vx * k; q.ph += 0.08 * k; if (q.x < 360) { q.y += 3.5 * k; if (q.y + q.r >= GY) { B.puddles.push({ x: Math.max(180, q.x), w: 62, life: 100 }); q.x = -200; return; } } else q.y = q.y0 + Math.sin(q.ph) * 34; }
+      else if (q.kind === 'boomerang') { q.rot += 0.35 * k; if (q.state === 'out') { q.x += q.vx * k; if (q.x <= 52) q.state = 'rise'; } else if (q.state === 'rise') { q.y -= 5.2 * k; if (q.y <= GY - 116) { q.y = GY - 116; q.state = 'back'; q.vx = 8.8; } } else { q.x += q.vx * k; if (q.x > B.x + 20) q.x = W + 200; } }
+      else if (q.kind === 'lure') { q.x += q.vx * k; if (!q.locked) { if (q.x > 400) { q.vy = Math.max(-2.4, Math.min(2.4, (cy - q.y) * 0.05)); q.y = Math.max(GY - 135, Math.min(GY - 26, q.y + q.vy * k)); } else { q.locked = true; q.vx = -8.2; } } }
+      if (p.inv <= 0 && B.hp > 0 && Math.hypot(q.x - cx, q.y - cy) < q.r + 14) { q.x = -200; damagePlayer(cx, cy); }
+    });
+    B.shots = B.shots.filter(function (q) { return q.x > -80 && q.x < W + 140 && q.y < GY + 40; });
+
+    if (B.hp <= 0 && !B.dead) {
+      B.dead = 62; B.shots = []; B.beams = []; B.spikes = []; B.puddles = []; B.rains = []; B.whips = [];
+      spawnParticles(B.x, B.y, 65, bInfo.col, true); spawnParticles(B.x, B.y, 40, '#fde047', true);
+      addRing(B.x, B.y, 170, '#fde047'); S.score += 300 * feverMult(); S.shake = 16; S.shakeT = 0; tone(110, 0.5, 'triangle', 0.07);
+    }
+    if (B.dead > 0) { B.dead -= k; if (B.dead <= 0) { S.boss = null; enterCeremony(); } }
+  }
+
+  // =========================================================================
+  // 11. 렌더링 (5겹 2D 배경 · 도감 캡슐 · 우주비행사 · 8대 보스 · 세레모니 · HUD)
+  // =========================================================================
+  function drawMiniFloater(x, y, scale, alpha, t, ph) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y + Math.sin(t * 0.03 + ph) * 9); ctx.scale(scale, scale);
+    ctx.strokeStyle = '#9c5244'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, 42); ctx.bezierCurveTo(Math.sin(t * 0.04 + ph) * 14, 90, -Math.sin(t * 0.03 + ph) * 12, 130, Math.sin(t * 0.04 + ph) * 8, 172); ctx.stroke();
+    ctx.fillStyle = '#8b5a46'; ctx.beginPath(); ctx.ellipse(0, 34, 46, 14, 0, 0, Math.PI * 2); ctx.fill();
+    var g = ctx.createRadialGradient(-18, -28, 6, 0, -10, 58);
+    g.addColorStop(0, '#f2dfc9'); g.addColorStop(0.65, '#cfa68d'); g.addColorStop(1, '#8c604e');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-42, 30); ctx.bezierCurveTo(-56, 2, -62, -58, 0, -64); ctx.bezierCurveTo(62, -58, 56, 2, 42, 30); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCodexCapsule(e) {
+    var rc = rarityColor(e.item.rarity);
+    var cy = e.y + Math.sin(e.ph) * 7;
+    ctx.save();
+    ctx.translate(e.x, cy);
+    // Outer pulsing aura
+    var grd = ctx.createRadialGradient(0, 0, 6, 0, 0, 34);
+    grd.addColorStop(0, rc + '66');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
+    // Rotating orbit ring
+    ctx.save();
+    ctx.rotate(e.ph * 0.8);
+    ctx.strokeStyle = rc;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.ellipse(0, 0, 25, 11, 0.35, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    // Holographic diamond prism body
+    ctx.fillStyle = 'rgba(10, 18, 42, 0.92)';
+    ctx.strokeStyle = rc;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -21); ctx.lineTo(18, 0); ctx.lineTo(0, 21); ctx.lineTo(-18, 0); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // Item icon inside
+    ctx.font = '16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(e.item.icon, 0, 1);
+    // Floating tag
+    ctx.font = '800 9.5px sans-serif';
+    ctx.fillStyle = rc;
+    ctx.fillText('📖 ' + e.item.rarity, 0, -28);
+    ctx.restore();
+  }
+
+  function drawBackground(st, dist, t) {
+    var pl = PLANETS[st];
+    var sky = ctx.createLinearGradient(0, 0, 0, GY);
+    sky.addColorStop(0, pl.sky[0]); sky.addColorStop(0.38, pl.sky[1]); sky.addColorStop(0.75, pl.sky[2]); sky.addColorStop(1, pl.sky[3]);
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    var starOp = st === 4 ? 0.25 : 1;
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      ctx.globalAlpha = (0.35 + 0.6 * Math.abs(Math.sin(t * 0.04 + s.ph))) * starOp;
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    meteors.forEach(function (m) {
+      ctx.strokeStyle = 'rgba(255,255,255,' + ((m.l / m.ml) * 0.85 * starOp) + ')';
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x - m.vx * 4, m.y - m.vy * 4); ctx.stroke();
+    });
+    if (st === 0) {
+      var sg = ctx.createRadialGradient(710, 165, 10, 730, 185, 92);
+      sg.addColorStop(0, '#fffbeb'); sg.addColorStop(0.6, '#fbbf24'); sg.addColorStop(1, '#ea580c');
+      ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(730, 185, 86, 0, Math.PI * 2); ctx.fill();
+    } else if (st === 1) {
+      if (Math.sin(t * 0.14) > 0.96) { ctx.fillStyle = 'rgba(254,249,195,0.22)'; ctx.fillRect(0, 0, W, 240); }
+      for (var vx = -((dist * 0.05) % 260); vx < W + 260; vx += 260) {
+        ctx.fillStyle = 'rgba(251,191,36,0.22)'; ctx.beginPath(); ctx.ellipse(vx + 90, 120, 140, 26, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (st === 2) {
+      ctx.fillStyle = '#fef9c3'; ctx.beginPath(); ctx.arc(765, 104, 32, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = pl.sky[1]; ctx.beginPath(); ctx.arc(777, 98, 28, 0, Math.PI * 2); ctx.fill();
+    } else if (st === 3) {
+      ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.ellipse(665, 108, 22, 16, -0.25, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.ellipse(790, 148, 11, 8, 0.2, 0, Math.PI * 2); ctx.fill();
+    } else if (st === 4) {
+      ctx.fillStyle = 'rgba(166,77,63,0.34)'; ctx.beginPath(); ctx.ellipse(745, 134, 68, 30, -0.05, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(540, 72, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(602, 90, 6.5, 0, Math.PI * 2); ctx.fill();
+      jupFar.forEach(function (h) { drawMiniFloater(((h.x - dist * h.spd) % (W + 140) + (W + 140)) % (W + 140) - 70, h.y, h.s, 0.36, t, h.ph); });
+      jupMid.forEach(function (h) { drawMiniFloater(((h.x - dist * h.spd) % (W + 180) + (W + 180)) % (W + 180) - 90, h.y, h.s, 0.62, t, h.ph); });
+    } else if (st === 5) {
+      ctx.save(); ctx.translate(W * 0.52, 165); ctx.rotate(-0.22);
+      ctx.strokeStyle = 'rgba(253,230,138,0.28)'; ctx.lineWidth = 34;
+      ctx.beginPath(); ctx.ellipse(0, 165, 650, 168, 0, Math.PI * 1.04, Math.PI * 1.96); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.arc(775, 110, 26, 0, Math.PI * 2); ctx.fill();
+    } else if (st === 6) {
+      for (var ak = 0; ak < 3; ak++) {
+        ctx.strokeStyle = ak === 1 ? 'rgba(244,114,182,0.28)' : 'rgba(56,189,248,0.28)'; ctx.lineWidth = 24; ctx.beginPath();
+        for (var ax = 0; ax <= W; ax += 32) { var ay = 94 + ak * 28 + Math.sin(ax * 0.011 + t * 0.035 + ak) * 24; if (ax === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay); }
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(207,250,254,0.42)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(740, 184, 34, 175, 0.14, 0, Math.PI * 2); ctx.stroke();
+    } else if (st === 7) {
+      ctx.fillStyle = '#60a5fa'; ctx.beginPath(); ctx.arc(735, 126, 48, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(94,234,212,0.28)'; ctx.lineWidth = 3.5;
+      for (var wk = 0; wk < 4; wk++) {
+        ctx.beginPath();
+        for (var wx = 0; wx <= W; wx += 36) { var wy = 110 + wk * 46 + Math.sin((wx + t * 9) * 0.014 + wk) * 11; if (wx === 0) ctx.moveTo(wx, wy); else ctx.lineTo(wx, wy); }
+        ctx.stroke();
+      }
+    } else {
+      // 삼체 (Trisolaris): 항성기 ↔ 난세기 3개 태양 리사주 궤도 + 지자(Sophon) 회로 + 진자 피라미드 + 탈수 탑
+      var eraWave = 0.5 + 0.5 * Math.sin(t * 0.008);
+      ctx.fillStyle = 'rgba(234, 88, 12, ' + (eraWave * 0.22) + ')';
+      ctx.fillRect(0, 0, W, GY);
+      // 2D-unfolded Sophon faint circuit eye lines in upper sky
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.ellipse(480, 120, 260, 56, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(480, 120, 34, 0, Math.PI * 2); ctx.stroke();
+      // 3 Chaotic Suns (Golden, Blue-White, Crimson Red Dwarf)
+      var suns = [
+        { x: 660 + Math.sin(t * 0.012) * 140, y: 118 + Math.cos(t * 0.019) * 42, r: 34, c0: '#fffbeb', c1: '#f59e0b' },
+        { x: 540 + Math.cos(t * 0.016) * 165, y: 145 + Math.sin(t * 0.011) * 48, r: 22, c0: '#f0f9ff', c1: '#38bdf8' },
+        { x: 760 + Math.sin(t * 0.021 + 1.5) * 110, y: 162 + Math.cos(t * 0.014) * 38, r: 17, c0: '#fecdd3', c1: '#dc2626' }
+      ];
+      suns.forEach(function (sn) {
+        var sg = ctx.createRadialGradient(sn.x, sn.y, 4, sn.x, sn.y, sn.r * 2.1);
+        sg.addColorStop(0, sn.c0); sg.addColorStop(0.45, sn.c1); sg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sn.x, sn.y, sn.r * 2.1, 0, Math.PI * 2); ctx.fill();
+      });
+      // Far SF Landmarks: Giant Pendulum & Pyramid + Dehydration Towers
+      var pxOff = ((680 - dist * 0.12) % (W + 300) + (W + 300)) % (W + 300) - 150;
+      ctx.fillStyle = '#1e1029';
+      ctx.beginPath(); ctx.moveTo(pxOff - 90, GY - 58); ctx.lineTo(pxOff, GY - 208); ctx.lineTo(pxOff + 90, GY - 58); ctx.closePath(); ctx.fill();
+      var pendAng = Math.sin(t * 0.045) * 0.52;
+      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(pxOff, GY - 196); ctx.lineTo(pxOff + Math.sin(pendAng) * 86, GY - 196 + Math.cos(pendAng) * 86); ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(pxOff + Math.sin(pendAng) * 86, GY - 196 + Math.cos(pendAng) * 86, 9, 0, Math.PI * 2); ctx.fill();
+      // Dehydration Towers silhouette
+      var txOff = ((240 - dist * 0.15) % (W + 260) + (W + 260)) % (W + 260) - 130;
+      ctx.fillStyle = '#251433';
+      ctx.fillRect(txOff, GY - 165, 22, 110); ctx.fillRect(txOff + 32, GY - 140, 18, 85);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(txOff + 6, GY - 154, 10, 4); ctx.fillRect(txOff + 36, GY - 130, 10, 4);
+    }
+    var drawRidge = function (yBase, amp, freq, spd, col) {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, GY);
+      for (var x = 0; x <= W; x += 24) ctx.lineTo(x, yBase + Math.sin((x + dist * spd) * freq) * amp);
+      ctx.lineTo(W, GY); ctx.closePath(); ctx.fill();
+    };
+    drawRidge(GY - 78, 22, 0.0075, 0.22, pl.f);
+    drawRidge(GY - 40, 14, 0.0115, 0.38, pl.m);
+    var gg = ctx.createLinearGradient(0, GY, 0, H);
+    gg.addColorStop(0, pl.g); gg.addColorStop(0.4, pl.d); gg.addColorStop(1, '#090d1f');
+    ctx.fillStyle = gg; ctx.fillRect(0, GY, W, H - GY);
+    ctx.fillStyle = pl.rim; ctx.globalAlpha = 0.55; ctx.fillRect(0, GY, W, 3.5); ctx.globalAlpha = 1;
+  }
+
+  function drawAstronaut(p, alpha, tintHue) {
+    var sliding = isSliding(p), ink = '#0f172a';
+    var suit = tintHue !== null ? 'hsl(' + tintHue + ',90%,68%)' : '#f8fafc';
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(PX + 18, GY + 3, sliding ? 26 : 19, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+    if (sliding) {
+      ctx.translate(PX + 18, GY); ctx.fillStyle = suit; ctx.strokeStyle = ink; ctx.lineWidth = 2;
+      rr(ctx, -18, -22, 38, 17, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(16, -16, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.ellipse(19, -16, 8, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore(); return;
+    }
+    ctx.translate(PX + 18, p.y + 54); ctx.scale(p.sx, p.sy);
+    if (p.flip > 0) { ctx.translate(0, -28); ctx.rotate((1 - p.flip) * Math.PI * 2); ctx.translate(0, 28); }
+    ctx.translate(-18, -54);
+    if (S && S.fever > 0 && tintHue === null) {
+      ctx.strokeStyle = 'hsla(' + ((S.t * 14) % 360) + ',95%,65%,0.8)';
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(18, 28, 31, 0, Math.PI * 2); ctx.stroke();
+    }
+    var leg = p.on ? Math.sin(p.run) * 9 : 6;
+    ctx.strokeStyle = suit; ctx.lineWidth = 6.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(15, 38); ctx.lineTo(15 - leg, 52); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(21, 38); ctx.lineTo(21 + leg, 52); ctx.stroke();
+    ctx.fillStyle = '#475569'; ctx.strokeStyle = ink; ctx.lineWidth = 2;
+    rr(ctx, 1, 19, 11, 19, 4); ctx.fill(); ctx.stroke();
+    if (!p.on) { ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.moveTo(2, 41); ctx.lineTo(6.5, 56 + Math.random() * 8); ctx.lineTo(11, 41); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = suit; rr(ctx, 9, 20, 18, 21, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fb7185'; ctx.fillRect(10, 32, 16, 4);
+    ctx.fillStyle = (Math.floor(((S ? S.t : idleTime) / 14)) % 2 === 0) ? '#38bdf8' : '#4ade80';
+    ctx.beginPath(); ctx.arc(21, 26, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(18, 12.5, 12.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.ellipse(21.5, 12.5, 8.5, 6.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.beginPath(); ctx.ellipse(23.5, 9.5, 3, 1.5, -0.35, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBossBody(B, st) {
+    var t = B.t, ink = '#0f172a';
+    ctx.save(); ctx.translate(B.x, B.y + Math.sin(t * 0.06) * 8);
+    ctx.scale(1 + B.squash * 0.22, 1 - B.squash * 0.16);
+    if (st === 0) {
+      ctx.fillStyle = B.hit > 0 ? '#fff' : '#f472b6'; ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(0, -68); ctx.lineTo(72, 0); ctx.lineTo(0, 68); ctx.lineTo(-72, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(0, 0, 16 + Math.sin(t * 0.18) * 3, 0, Math.PI * 2); ctx.fill();
+    } else if (st === 1) {
+      ctx.fillStyle = B.hit > 0 ? '#fff' : '#65a30d'; ctx.strokeStyle = ink; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.ellipse(0, 4, 72, 46, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(-48, -4, 12, 0, Math.PI * 2); ctx.fill();
+    } else if (st === 2) {
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 9;
+      [-40, 0, 40].forEach(function (ox, idx) { var sw = Math.sin(t * 0.12 + idx * 2) * 12; ctx.beginPath(); ctx.moveTo(ox * 0.5, 6); ctx.lineTo(ox + sw * 0.5, 42); ctx.lineTo(ox + sw, 86); ctx.stroke(); });
+      ctx.fillStyle = B.hit > 0 ? '#fff' : '#64748b'; ctx.strokeStyle = ink; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.ellipse(0, -18, 56, 36, 0, Math.PI, 0); ctx.lineTo(56, 8); ctx.lineTo(-56, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(-28, -10, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(186,230,253,0.45)'; ctx.beginPath(); ctx.arc(0, -48, 26, Math.PI, 0); ctx.closePath(); ctx.fill();
+    } else if (st === 3) {
+      ctx.strokeStyle = '#9a3412'; ctx.lineWidth = 6;
+      for (var li = 0; li < 10; li++) { var lx = -42 + li * 9.5, step = Math.sin(t * 0.22 + li) * 10; ctx.beginPath(); ctx.moveTo(lx, 16); ctx.lineTo(lx + step, 52); ctx.stroke(); }
+      ctx.fillStyle = B.hit > 0 ? '#fff' : '#ea580c'; ctx.strokeStyle = ink; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(4, 2, 62, 32, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(-34, -8, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#a3e635'; ctx.beginPath(); ctx.arc(-46, -12, 7, 0, Math.PI * 2); ctx.fill();
+    } else if (st === 4) {
+      ctx.strokeStyle = '#a64d3f'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 44); ctx.bezierCurveTo(Math.sin(t * 0.07) * 16, 88, -Math.sin(t * 0.06) * 16, 130, Math.sin(t * 0.055) * 10, 170); ctx.stroke();
+      ctx.strokeStyle = '#3a2218'; ctx.lineWidth = 2.4;
+      for (var gi = -4.5; gi <= 4.5; gi += 1) { ctx.beginPath(); ctx.moveTo(gi * 8, 40); ctx.lineTo(gi * 8 + Math.sin(t * 0.1 + gi) * 5, 64); ctx.stroke(); }
+      [46, 36, 25].forEach(function (ry, tier) { ctx.fillStyle = ['#6e4234', '#9a6b54', '#b88870'][tier]; ctx.beginPath(); ctx.ellipse(0, ry, 58 + tier * 7, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+      var dg = ctx.createRadialGradient(-26, -54, 10, 0, -28, 100);
+      if (B.hit > 0) { dg.addColorStop(0, '#fff'); dg.addColorStop(1, '#fef3c7'); }
+      else { dg.addColorStop(0, '#f2dfc9'); dg.addColorStop(0.5, '#d1a68e'); dg.addColorStop(1, '#523328'); }
+      ctx.fillStyle = dg; ctx.strokeStyle = '#3a2218'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(-60, 22); ctx.bezierCurveTo(-88, -14, -92, -88, -22, -94); ctx.quadraticCurveTo(0, -98, 22, -94); ctx.bezierCurveTo(92, -88, 88, -14, 60, 22); ctx.quadraticCurveTo(0, 34, -60, 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(74,42,31,0.34)'; ctx.lineWidth = 1.8;
+      for (var ri = -5; ri <= 5; ri++) { ctx.beginPath(); ctx.moveTo(ri * 4, -92); ctx.bezierCurveTo(ri * 16, -56, ri * 15, -8, ri * 11, 24); ctx.stroke(); }
+      ctx.fillStyle = '#361e16'; ctx.beginPath(); ctx.ellipse(0, -86, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (st === 5) {
+      ctx.fillStyle = B.hit > 0 ? '#fff' : '#fde68a'; ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(0, -64); ctx.lineTo(84, -6); ctx.lineTo(0, 48); ctx.lineTo(-84, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.ellipse(0, -6, 20, 42, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (st === 6) {
+      ctx.fillStyle = B.hit > 0 ? '#fff' : '#22d3ee'; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.moveTo(-58, -32); ctx.lineTo(58, -32); ctx.lineTo(0, 52); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f0f9ff'; [-32, 0, 32].forEach(function (ox) { ctx.beginPath(); ctx.moveTo(ox - 10, -32); ctx.lineTo(ox, -68); ctx.lineTo(ox + 10, -32); ctx.fill(); });
+    } else if (st === 7) {
+      ctx.fillStyle = B.hit > 0 ? '#fff' : '#6366f1'; ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-66, 48); ctx.bezierCurveTo(-84, -22, -32, -82, 0, -82); ctx.bezierCurveTo(32, -82, 84, -22, 66, 48); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(0, -6, 14, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // 물방울 (수적 · Droplet) 4-Layer Studio 2D Vector Art
+      // 1. Back Aura: rotating 2D Sophon polyhedron ring
+      ctx.save(); ctx.rotate(t * 0.03);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(0, 0, 88, 36, 0.25, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+      ctx.beginPath(); ctx.ellipse(0, 0, 88, 36, -0.25, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      // 2. Halo Drive propulsion ring flaring at the sharp right tail
+      var flareR = 16 + Math.sin(t * 0.35) * 4 + (B.teleT > 0 ? 10 : 0);
+      var fg = ctx.createRadialGradient(78, 0, 2, 78, 0, flareR * 2.2);
+      fg.addColorStop(0, '#ffffff'); fg.addColorStop(0.4, '#38bdf8'); fg.addColorStop(1, 'rgba(56,189,248,0)');
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(78, 0, flareR * 2.2, 0, Math.PI * 2); ctx.fill();
+      // 3. Liquid-Chrome Mirror Teardrop Hull (rounded nose left, razor tail right)
+      var mg = ctx.createLinearGradient(-72, -44, 72, 44);
+      if (B.hit > 0) {
+        mg.addColorStop(0, '#ffffff'); mg.addColorStop(1, '#bae6fd');
+      } else {
+        mg.addColorStop(0, '#f8fafc'); mg.addColorStop(0.28, '#cbd5e1'); mg.addColorStop(0.52, '#ffffff');
+        mg.addColorStop(0.76, '#64748b'); mg.addColorStop(1, '#e0f2fe');
+      }
+      ctx.fillStyle = mg; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(76, 0);
+      ctx.bezierCurveTo(32, -46, -68, -56, -74, 0);
+      ctx.bezierCurveTo(-68, 56, 32, 46, 76, 0);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // 4. Specular gleam sweep & quantum lattice curve
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.ellipse(-28, -12, 22, 9, -0.25, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath(); ctx.ellipse(-36, -16, 14, 5, -0.3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawCeremony() {
+    var s = S.stage, t = S.t, ink = '#0f172a';
+    for (var i = 0; i < 28; i++) {
+      ctx.fillStyle = ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#fb923c'][i % 5];
+      ctx.fillRect((i * 39 + t * 1.6) % W, (i * 31 + t * 2.2) % (GY - 20), 7, 7);
+    }
+    ctx.font = '800 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fef08a';
+    if (s === 2) {
+      ctx.fillStyle = '#64748b'; ctx.strokeStyle = ink; ctx.lineWidth = 2; rr(ctx, 456, GY - 72, 48, 52, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde6d2'; ctx.beginPath(); ctx.arc(480, GY - 88, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      [-98, 92, 152].forEach(function (ox, idx) {
+        var ly = GY - Math.abs(Math.sin(t * 0.16 + idx * 1.4)) * 30;
+        ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.ellipse(480 + ox, ly - 14, 17, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.moveTo(480 + ox - 7, ly - 22); ctx.lineTo(480 + ox, ly - 38); ctx.lineTo(480 + ox + 7, ly - 22); ctx.fill();
+      });
+      ctx.fillText('🦎 지구 구출 대성공! 마크 저커버그 파티!', W / 2, 126);
+    } else if (s === 3) {
+      ctx.fillStyle = '#1e293b'; ctx.strokeStyle = ink; ctx.lineWidth = 2; rr(ctx, 420, GY - 72, 48, 52, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde6d2'; ctx.beginPath(); ctx.arc(444, GY - 88, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(134,239,172,0.28)'; ctx.strokeStyle = '#4ade80'; ctx.beginPath(); ctx.arc(540, GY - 6, 36, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      S.rockets.forEach(function (rk) { ctx.fillStyle = '#e2e8f0'; rr(ctx, rk.x - 11, rk.y - 48, 22, 48, 9); ctx.fill(); });
+      ctx.fillText('🚀 화성 기지 완공! 일론 머스크 스타십 발사!', W / 2, 126);
+    } else if (s === 4) {
+      drawMiniFloater(480, 220, 0.72, 0.9, t, 0);
+      drawMiniFloater(300, 180, 0.45, 0.7, t, 1.5);
+      drawMiniFloater(670, 190, 0.48, 0.72, t, 2.8);
+      ctx.fillText('☁️ 목성 탐사 완료! 우주 비행 성공!', W / 2, 118);
+    } else if (s === 8) {
+      // 삼체 항성기(Stable Era) 승리 세레모니: 암흑의 숲 성간 신호 빛기둥 + 재수화 호수
+      var beamG = ctx.createLinearGradient(480, GY, 480, 0);
+      beamG.addColorStop(0, 'rgba(56, 189, 248, 0.75)');
+      beamG.addColorStop(0.5, 'rgba(253, 224, 71, 0.42)');
+      beamG.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = beamG; ctx.fillRect(452, 0, 56, GY);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.42)';
+      ctx.beginPath(); ctx.ellipse(480, GY - 2, 190, 16, 0, 0, Math.PI * 2); ctx.fill();
+      [-110, 110].forEach(function (ox, idx) {
+        var hy = GY - 24 - Math.abs(Math.sin(t * 0.14 + idx)) * 22;
+        ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(480 + ox, hy, 12, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillText('🌌 항성기 도래! 물방울 격파 & 삼체 행성 완전 정복!', W / 2, 118);
+    } else {
+      ctx.fillText('🎉 ' + PLANETS[s].name + ' 정복 완료! 우주 탐사 대성공!', W / 2, 140);
+    }
+  }
+
+  function drawHUD() {
+    var pl = PLANETS[S.stage], ev = pl.env, cnt = getCodexCounts();
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,12,30,0.74)'; ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5;
+    rr(ctx, 12, 10, 310, 62, 14); ctx.fill(); ctx.stroke();
+    ctx.font = '800 15px sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
+    ctx.fillText('🪐 ' + pl.name + '  ·  ' + Math.round(S.score).toLocaleString() + '점', 24, 33);
+    ctx.font = '700 12.5px sans-serif'; ctx.fillStyle = '#fde68a';
+    ctx.fillText('❤️'.repeat(Math.max(0, S.lives)) + '  ⭐' + S.stars + '  🔥' + S.combo + '  📖' + cnt.unlocked + '/48', 24, 57);
+
+    ctx.fillStyle = 'rgba(15,23,42,0.8)'; rr(ctx, 330, 12, 82, 26, 13); ctx.fill();
+    ctx.fillStyle = '#38bdf8'; ctx.font = '800 12.5px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('⚡ ×' + S.speedMult.toFixed(2), 371, 29);
+
+    var danger = isEnvDanger();
+    ctx.fillStyle = danger ? 'rgba(127,29,29,0.84)' : 'rgba(8,12,30,0.74)';
+    ctx.strokeStyle = danger ? '#f87171' : 'rgba(255,255,255,0.22)';
+    rr(ctx, 420, 10, 206, 44, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '700 11.5px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(ev.icon + ' ' + ev.name + ' (' + Math.round(S.env) + ev.unit + ')', 430, 27);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(ctx, 430, 34, 186, 10, 5); ctx.fill();
+    ctx.fillStyle = danger ? '#ef4444' : ev.col;
+    rr(ctx, 430, 34, 186 * Math.max(0, Math.min(1, S.env / 100)), 10, 5); ctx.fill();
+
+    if (S.st === 'run') {
+      var px = 638, py = 16, pw = 220, prog = Math.min(1, S.pd / STAGE_LEN);
+      ctx.fillStyle = 'rgba(8,12,30,0.74)'; rr(ctx, px, py, pw, 22, 11); ctx.fill();
+      ctx.fillStyle = '#38bdf8'; rr(ctx, px + 3, py + 3, (pw - 6) * prog, 16, 8); ctx.fill();
+      ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('❓', px + pw * 0.33, py + 15);
+      ctx.fillText('❓', px + pw * 0.67, py + 15);
+      ctx.fillText('💀', px + pw - 10, py + 15);
+    } else if (S.st === 'boss' && S.boss) {
+      var bx = 634, by = 10, bw = 226, hr = Math.max(0, S.boss.hp / S.boss.mx);
+      ctx.fillStyle = 'rgba(8,12,30,0.88)'; ctx.strokeStyle = pl.boss.col; ctx.lineWidth = 1.6;
+      rr(ctx, bx, by, bw, 52, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde68a'; ctx.font = '800 10.5px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(pl.boss.icon + ' ' + pl.boss.name + ' (' + S.boss.hp + '/' + S.boss.mx + ')', bx + bw / 2, by + 15);
+      ctx.fillStyle = '#a5f3fc'; ctx.font = '600 9px sans-serif';
+      ctx.fillText(pl.boss.motif, bx + bw / 2, by + 29);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(ctx, bx + 10, by + 36, bw - 20, 9, 4); ctx.fill();
+      ctx.fillStyle = pl.boss.col; rr(ctx, bx + 10, by + 36, (bw - 20) * hr, 9, 4); ctx.fill();
+    }
+
+    if (S.fever > 0) {
+      var fw = 300, fx = W / 2 - fw / 2, fy = 62;
+      ctx.fillStyle = 'rgba(15,23,42,0.84)'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
+      rr(ctx, fx, fy, fw, 24, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde047'; rr(ctx, fx + 3, fy + 3, (fw - 6) * (S.fever / 10), 18, 9); ctx.fill();
+      ctx.fillStyle = '#1e1b4b'; ctx.font = '800 12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('🔥 FEVER TIME ×2 (' + S.fever.toFixed(1) + 's)', W / 2, fy + 16);
+    }
+    ctx.restore();
+  }
+
+  function render() {
+    var activeSt = S ? S.stage : selectedStage;
+    ctx.save();
+    if (S && S.shake > 0) ctx.translate(Math.sin(S.shakeT * 1.8) * S.shake * 0.7, Math.cos(S.shakeT * 2.3) * S.shake * 0.5);
+    drawBackground(activeSt, S ? S.dist : idleTime * 1.4, S ? S.t : idleTime);
+    if (S) {
+      if (S.wallGlow > 0) { ctx.fillStyle = 'rgba(56,189,248,' + ((S.wallGlow / 40) * 0.58) + ')'; ctx.fillRect(0, 0, 28, GY); }
+      S.ents.forEach(function (e) {
+        if (e.t === 'codex') {
+          drawCodexCapsule(e);
+        } else if (e.t === 's') {
+          ctx.fillStyle = e.rb ? 'hsl(' + ((S.t * 14 + e.a * 36) % 360) + ',95%,65%)' : '#fde047';
+          ctx.beginPath(); ctx.arc(e.x, e.y + Math.sin(S.t * 0.16 + e.a) * 4, 8.5, 0, Math.PI * 2); ctx.fill();
+        } else if (e.t === 'env') {
+          var ev = PLANETS[S.stage].env;
+          ctx.fillStyle = 'rgba(15,23,42,0.88)'; ctx.strokeStyle = ev.col; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(e.x, e.y + Math.sin(e.ph) * 6, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(ev.itemIcon, e.x, e.y + Math.sin(e.ph) * 6 + 1);
+        } else if (e.t === 'r') {
+          ctx.fillStyle = PLANETS[e.k].g; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(e.x, GY); ctx.lineTo(e.x + e.w * 0.5, GY - e.h); ctx.lineTo(e.x + e.w, GY); ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else if (e.t === 'f') {
+          ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot);
+          ctx.fillStyle = PLANETS[e.k].ohCol; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+        } else if (e.t === 'o') {
+          ctx.fillStyle = '#1e293b'; ctx.strokeStyle = PLANETS[e.k].ohCol; ctx.lineWidth = 2.5;
+          rr(ctx, e.x, -8, e.w, e.bottom + 8, 12); ctx.fill(); ctx.stroke();
+          if (e.k === 8) {
+            ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 1.6;
+            for (var ny = 24; ny < e.bottom - 18; ny += 22) {
+              ctx.beginPath(); ctx.moveTo(e.x + 6, ny); ctx.lineTo(e.x + e.w - 6, ny); ctx.stroke();
+            }
+          }
+          ctx.fillStyle = PLANETS[e.k].ohCol; ctx.font = '800 16px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('↓', e.x + e.w / 2, e.bottom - 14);
+        } else if (e.t === 'm') {
+          ctx.fillStyle = PLANETS[e.k].boss.col; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(e.x + e.w / 2, e.top + e.h / 2, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(e.x + e.w / 2 - 5, e.top + e.h / 2 - 3, 2.5, 0, Math.PI * 2); ctx.arc(e.x + e.w / 2 + 5, e.top + e.h / 2 - 3, 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+      });
+      if (S.st === 'boss' && S.boss && S.boss.dead <= 0) {
+        var B = S.boss, bi = PLANETS[S.stage].boss;
+        if (B.teleT > 0 && B.pending) {
+          ctx.font = '800 13.5px sans-serif'; ctx.textAlign = 'center';
+          var tw = ctx.measureText(B.pending.tag).width + 22;
+          ctx.fillStyle = 'rgba(9,14,34,0.9)'; ctx.strokeStyle = B.pending.col; ctx.lineWidth = 2;
+          rr(ctx, B.x - tw / 2, B.y - bi.hh - 38, tw, 26, 13); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = B.pending.col; ctx.textBaseline = 'middle'; ctx.fillText(B.pending.tag, B.x, B.y - bi.hh - 25);
+        }
+        if (B.phase === 'telegraph' || B.phase === 'rush_left' || B.phase === 'bounce' || B.phase === 'rebound') {
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.4; ctx.setLineDash([7, 5]);
+          ctx.strokeRect(B.x - bi.hw, B.y - bi.hh, bi.hw * 2, bi.hh * 2); ctx.setLineDash([]);
+          ctx.font = '800 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde047';
+          ctx.fillText(B.phase === 'rebound' ? '👟 한 번 더 밟아라!' : '👟 전체 밟기 가능!', B.x, B.y - bi.hh - 10);
+        }
+        drawBossBody(B, S.stage);
+        B.whips.forEach(function (w) { ctx.strokeStyle = '#d87a68'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(w.x, w.y); ctx.lineTo(w.x + w.w, w.y); ctx.stroke(); });
+        B.rains.forEach(function (rn) { if (rn.delay <= 0) { ctx.fillStyle = rn.col; ctx.beginPath(); ctx.arc(rn.x, rn.y, 12, 0, Math.PI * 2); ctx.fill(); } });
+        B.beams.forEach(function (b) { ctx.fillStyle = b.w > 0 ? 'rgba(253,224,71,0.22)' : b.col; ctx.fillRect(0, b.y - b.h / 2, W, b.h); });
+        B.spikes.forEach(function (sk) {
+          if (sk.delay > 0) return;
+          if (sk.warn > 0) { ctx.fillStyle = 'rgba(255,120,80,0.5)'; ctx.fillRect(sk.x - sk.w / 2, GY - 8, sk.w, 8); }
+          else if (sk.h > 0) { ctx.fillStyle = sk.col; ctx.beginPath(); ctx.moveTo(sk.x - sk.w / 2, GY); ctx.lineTo(sk.x, GY - sk.h); ctx.lineTo(sk.x + sk.w / 2, GY); ctx.closePath(); ctx.fill(); }
+        });
+        B.puddles.forEach(function (pd) { ctx.fillStyle = '#bef264'; ctx.beginPath(); ctx.ellipse(pd.x, GY - 2, pd.w / 2, 7, 0, 0, Math.PI * 2); ctx.fill(); });
+        B.shots.forEach(function (q) { ctx.fillStyle = q.col; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+      }
+      if (S.st === 'ceremony') drawCeremony();
+      S.afterimages.forEach(function (a) { drawAstronaut({ y: a.y, on: 1, run: S.p.run, sx: 1, sy: 1, slideT: a.slide ? 10 : 0, flip: 0 }, (a.l / a.ml) * 0.34, a.hue); });
+      if (S.p.inv <= 0 || Math.floor(S.t / 4) % 2 === 0) drawAstronaut(S.p, 1, null);
+      shockRings.forEach(function (r) { ctx.strokeStyle = r.c; ctx.globalAlpha = Math.max(0, r.l / r.ml); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke(); });
+      ctx.globalAlpha = 1;
+      particles.forEach(function (q) { ctx.fillStyle = q.c; ctx.globalAlpha = Math.max(0, q.l / q.ml); ctx.beginPath(); ctx.arc(q.x, q.y, q.s, 0, Math.PI * 2); ctx.fill(); });
+      ctx.globalAlpha = 1;
+      S.pops.forEach(function (q) { ctx.globalAlpha = Math.max(0, q.l / q.ml); ctx.font = '800 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = q.c; ctx.fillText(q.s, q.x, q.y); });
+      ctx.globalAlpha = 1;
+      if (S.hitFlash > 0) { ctx.fillStyle = 'rgba(239,68,68,' + ((S.hitFlash / 22) * 0.28) + ')'; ctx.fillRect(0, 0, W, H); }
+    }
+    ctx.restore();
+    if (S && (S.st === 'run' || S.st === 'boss')) drawHUD();
+  }
+
+  function loop(now) {
+    if (!lastFrame) lastFrame = now;
+    var dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+    lastFrame = now;
+    update(dt * 60, dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  function init() {
+    fitCanvas();
+    window.addEventListener('resize', fitCanvas);
+    byId('btnMute').addEventListener('click', function () { soundOn = !soundOn; syncControlsUI(); });
+    byId('btnPause').addEventListener('click', togglePause);
+    byId('btnSkip').addEventListener('click', function () { if (S && S.st === 'ceremony' && !S.cardShown) showCeremonyCard(); });
+    byId('btnJump').addEventListener('pointerdown', function (e) { e.preventDefault(); byId('btnJump').classList.add('pressed'); doJump(); });
+    byId('btnJump').addEventListener('pointerup', function () { byId('btnJump').classList.remove('pressed'); });
+    byId('btnJump').addEventListener('pointerleave', function () { byId('btnJump').classList.remove('pressed'); });
+    byId('btnSlide').addEventListener('pointerdown', function (e) { e.preventDefault(); slideHoldBtn = true; byId('btnSlide').classList.add('pressed'); doSlide(true); });
+    var releaseSlide = function () { slideHoldBtn = false; byId('btnSlide').classList.remove('pressed'); };
+    byId('btnSlide').addEventListener('pointerup', releaseSlide);
+    byId('btnSlide').addEventListener('pointercancel', releaseSlide);
+    byId('btnSlide').addEventListener('pointerleave', releaseSlide);
+    canvas.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); unlockAudio();
+      if (S && S.st === 'ceremony') { if (!S.cardShown) showCeremonyCard(); return; }
+      touchStartY = e.clientY;
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (touchStartY !== null && e.clientY - touchStartY > 28) { doSlide(false); touchStartY = null; }
+    });
+    canvas.addEventListener('pointerup', function () { if (touchStartY !== null) { doJump(); touchStartY = null; } });
+    canvas.addEventListener('pointercancel', function () { touchStartY = null; });
+    window.addEventListener('keydown', function (e) {
+      if (e.code === 'KeyM') { soundOn = !soundOn; syncControlsUI(); return; }
+      if (e.code === 'KeyP' || e.code === 'Escape') { togglePause(); return; }
+      if (S && S.st === 'quiz' && quizKeyFn) { quizKeyFn(e); return; }
+      if (byId('startOverlay').classList.contains('show')) {
+        if (e.code === 'Enter') { e.preventDefault(); saveNick(); startGame(selectedStage, false); }
+        return;
+      }
+      if (S && S.st === 'ceremony') {
+        if (e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          if (!S.cardShown) showCeremonyCard(); else nextStageAfterCeremony();
+        }
+        return;
+      }
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); doJump(); }
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); slideHoldKey = true; doSlide(true); }
+    });
+    window.addEventListener('keyup', function (e) { if (e.code === 'ArrowDown' || e.code === 'KeyS') slideHoldKey = false; });
+    showHome();
+    requestAnimationFrame(loop);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
